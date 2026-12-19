@@ -56,7 +56,7 @@ export function formatCompactMoney(
   }
 
   const num = new Intl.NumberFormat("tr-TR", {
-    minimumFractionDigits: 1,
+    minimumFractionDigits: scaled >= 100 ? 0 : 1,
     maximumFractionDigits: scaled >= 100 ? 0 : 2,
   }).format(scaled);
 
