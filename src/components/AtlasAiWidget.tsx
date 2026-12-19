@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Bot, Send, Sparkles, X } from "lucide-react";
+import { KeyRound, Send, Settings2, X } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { formatCompactMoney, formatPercent, formatPrice } from "@/lib/format";
 
@@ -13,6 +13,8 @@ interface ChatMessage {
   symbolLink?: string;
 }
 
+const GROQ_KEY_STORAGE = "atlas_groq_api_key_v1";
+
 const QUICK_PROMPTS = [
   "Piyasa genel durumu nasıl?",
   "En çok yükselenler hangileri?",
@@ -21,28 +23,85 @@ const QUICK_PROMPTS = [
   "100.000 TL sepet öner",
 ];
 
+function AtlasMascot({ size = 34 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className="shrink-0"
+      aria-hidden="true"
+    >
+      {/* Mascot antenna */}
+      <line x1="32" y1="4" x2="32" y2="11" stroke="#f06820" strokeWidth="3" strokeLinecap="round" />
+      <circle cx="32" cy="4" r="3" fill="#ff8a42" />
+      {/* Coin-shaped mascot head */}
+      <circle cx="32" cy="35" r="24" fill="#181c22" stroke="#f06820" strokeWidth="3" />
+      {/* Cheek / ear accents */}
+      <circle cx="9" cy="35" r="3.5" fill="#f06820" />
+      <circle cx="55" cy="35" r="3.5" fill="#f06820" />
+      {/* Visor / face screen */}
+      <rect x="16" y="23" width="32" height="19" rx="9.5" fill="#0e1013" stroke="#343b47" strokeWidth="1.5" />
+      {/* Expressive eyes */}
+      <circle cx="25" cy="32.5" r="3.2" fill="#16c784" />
+      <circle cx="39" cy="32.5" r="3.2" fill="#16c784" />
+      <circle cx="26" cy="31.5" r="1" fill="#ffffff" />
+      <circle cx="40" cy="31.5" r="1" fill="#ffffff" />
+      {/* Cute smile */}
+      <path d="M27 47.5C29.5 49.5 34.5 49.5 37 47.5" stroke="#f06820" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function AtlasAiWidget() {
   const { currency, snapshot } = useApp();
   const [open, setOpen] = useState(false);
+  const [showKeyBox, setShowKeyBox] = useState(false);
+  const [groqKey, setGroqKey] = useState("");
   const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: "welcome",
       role: "assistant",
-      text: "Merhaba! Ben Atlas AI. 191 varlığın canlı fiyat, hacim ve 52 haftalık verilerini okuyarak anlık analiz yapabilirim. Ne sormak istersin?",
+      text: "Selam! Ben Atlas Maskot. 191 varlığın canlı verilerini anlık okuyorum. İstersen sağ üstteki ayar ikonundan ücretsiz Groq API anahtarını bağlayıp Llama 3.3 ile de konuşabilirsin!",
     },
   ]);
   const listRef = useRef<HTMLDivElement | null>(null);
 
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(GROQ_KEY_STORAGE);
+      if (saved) setGroqKey(saved);
+    } catch {}
+  }, []);
+
+  const saveGroqKey = (val: string) => {
+    setGroqKey(val);
+    try {
+      if (val.trim()) localStorage.setItem(GROQ_KEY_STORAGE, val.trim());
+      else localStorage.removeItem(GROQ_KEY_STORAGE);
+    } catch {}
+  };
+
   const quotes = useMemo(() => snapshot?.quotes ?? [], [snapshot]);
 
-  const generateReply = (rawQuery: string): { text: string; symbolLink?: string } => {
+  const findMatchedAsset = (qLower: string) =>
+    quotes.find(
+      (item) =>
+        qLower.includes(item.symbol.toLowerCase()) ||
+        qLower.includes(item.shortCode.toLowerCase()) ||
+        qLower.includes(item.name.toLowerCase().split(" ")[0])
+    );
+
+  const generateLocalReply = (rawQuery: string): { text: string; symbolLink?: string } => {
     const q = rawQuery.trim().toLowerCase();
     if (!snapshot || quotes.length === 0) {
       return { text: "Piyasa verileri şu an yükleniyor, birkaç saniye sonra tekrar sorabilirsin." };
     }
 
-    // 1. Top gainers / losers
     if (/yükselen|kazanan|en iyi|lider|top/.test(q)) {
       const top = [...quotes].sort((a, b) => b.changePct24h - a.changePct24h).slice(0, 5);
       const lines = top
@@ -71,7 +130,6 @@ export function AtlasAiWidget() {
       return { text: `Günün en çok geri çekilen 5 varlığı:\n${lines}` };
     }
 
-    // 2. Portfolio / Basket suggestion
     if (/sepet|dağıt|portföy|100\.?000|100k|yatırım/.test(q)) {
       const gram = quotes.find((x) => x.symbol === "GRAMALTIN");
       const btc = quotes.find((x) => x.symbol === "BTCUSDT");
@@ -87,7 +145,6 @@ export function AtlasAiWidget() {
       };
     }
 
-    // 3. FX / Macro
     if (/dolar|kur|euro|usdtry|eurtry|piyasa|durum|korku/.test(q) && !/btc|eth|altın/.test(q)) {
       const upCount = quotes.filter((x) => x.changePct24h >= 0).length;
       const breadthPct = Math.round((upCount / quotes.length) * 100);
@@ -100,14 +157,7 @@ export function AtlasAiWidget() {
       };
     }
 
-    // 4. Specific asset lookup
-    const matched = quotes.find(
-      (item) =>
-        q.includes(item.symbol.toLowerCase()) ||
-        q.includes(item.shortCode.toLowerCase()) ||
-        q.includes(item.name.toLowerCase().split(" ")[0])
-    );
-
+    const matched = findMatchedAsset(q);
     if (matched) {
       const price = currency === "TRY" ? matched.priceTRY : matched.priceUSD;
       const low52 = currency === "TRY" ? matched.low52wTRY : matched.low52wUSD;
@@ -139,21 +189,108 @@ export function AtlasAiWidget() {
     };
   };
 
-  const handleSend = (textToSend?: string) => {
+  const handleSend = async (textToSend?: string) => {
     const query = (textToSend ?? input).trim();
-    if (!query) return;
+    if (!query || loading) return;
 
     const userMsg: ChatMessage = { id: `u-${Date.now()}`, role: "user", text: query };
-    const reply = generateReply(query);
-    const botMsg: ChatMessage = {
-      id: `a-${Date.now() + 1}`,
-      role: "assistant",
-      text: reply.text,
-      symbolLink: reply.symbolLink,
-    };
-
-    setMessages((prev) => [...prev, userMsg, botMsg]);
+    setMessages((prev) => [...prev, userMsg]);
     if (!textToSend) setInput("");
+
+    const matched = findMatchedAsset(query.toLowerCase());
+
+    if (groqKey.trim()) {
+      setLoading(true);
+      try {
+        const top3 = [...quotes]
+          .sort((a, b) => b.changePct24h - a.changePct24h)
+          .slice(0, 3)
+          .map((x) => `${x.shortCode} (${formatPercent(x.changePct24h)})`)
+          .join(", ");
+
+        const contextLines = [
+          `Platform: Atlas Finans Terminali (${quotes.length} varlık, Para birimi: ${currency}).`,
+          snapshot ? `USD/TRY: ${snapshot.fx.usdTry.toFixed(2)}, EUR/TRY: ${snapshot.fx.eurTry.toFixed(2)}.` : "",
+          `Günün en çok yükselenleri: ${top3}.`,
+          matched
+            ? `Sorulan Varlık -> ${matched.name} (${matched.shortCode}, ${matched.sector}): Fiyat=${formatPrice(
+                currency === "TRY" ? matched.priceTRY : matched.priceUSD,
+                currency
+              )}, 24s=${formatPercent(matched.changePct24h)}, 52H=${formatPrice(
+                currency === "TRY" ? matched.low52wTRY : matched.low52wUSD,
+                currency,
+                true
+              )}-${formatPrice(
+                currency === "TRY" ? matched.high52wTRY : matched.high52wUSD,
+                currency,
+                true
+              )}${matched.peRatio ? `, F/K=${matched.peRatio}` : ""}.`
+            : "",
+        ]
+          .filter(Boolean)
+          .join("\n");
+
+        const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${groqKey.trim()}`,
+          },
+          body: JSON.stringify({
+            model: "llama-3.3-70b-versatile",
+            temperature: 0.4,
+            max_tokens: 320,
+            messages: [
+              {
+                role: "system",
+                content:
+                  "Sen Atlas finans terminalinin samimi, kısa ve net konuşan Türkçe finans asistanısın. Yatırım tavsiyesi vermeden elindeki canlı verilerle özet analiz yap. Maksimum 4-5 cümle kullan.",
+              },
+              {
+                role: "user",
+                content: `Canlı Piyasa Bağlamı:\n${contextLines}\n\nKullanıcı Sorusu: ${query}`,
+              },
+            ],
+          }),
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          const aiText = data?.choices?.[0]?.message?.content?.trim();
+          if (aiText) {
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: `a-${Date.now() + 1}`,
+                role: "assistant",
+                text: aiText,
+                symbolLink: matched?.symbol,
+              },
+            ]);
+            setLoading(false);
+            setTimeout(() => {
+              listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
+            }, 40);
+            return;
+          }
+        }
+      } catch {
+        // Fall back to local engine if Groq request fails
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    const reply = generateLocalReply(query);
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `a-${Date.now() + 1}`,
+        role: "assistant",
+        text: reply.text,
+        symbolLink: reply.symbolLink,
+      },
+    ]);
     setTimeout(() => {
       listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
     }, 40);
@@ -162,26 +299,56 @@ export function AtlasAiWidget() {
   return (
     <div className="fixed bottom-4 right-4 z-40 print:hidden">
       {open ? (
-        <div className="flex h-[460px] w-[340px] flex-col overflow-hidden rounded-xl border border-line-strong bg-panel shadow-2xl sm:w-[370px]">
+        <div className="flex h-[480px] w-[345px] flex-col overflow-hidden rounded-xl border border-line-strong bg-panel shadow-2xl sm:w-[380px]">
           <div className="flex items-center justify-between border-b border-line bg-subtle px-3.5 py-2.5">
-            <div className="flex items-center gap-2">
-              <div className="flex h-6 w-6 items-center justify-center rounded-md bg-accent-soft text-accent">
-                <Sparkles className="h-3.5 w-3.5" />
-              </div>
+            <div className="flex items-center gap-2.5">
+              <AtlasMascot size={32} />
               <div>
-                <p className="text-xs font-bold text-ink">Atlas AI Asistan</p>
-                <p className="font-mono text-[9px] text-up">● 191 Varlık Canlı Bağlı</p>
+                <p className="text-xs font-bold text-ink">Atlas AI Maskot</p>
+                <p className="font-mono text-[9px] text-up">
+                  {groqKey.trim() ? "● Groq Llama 3.3 Bağlı" : "● 191 Varlık Canlı Bağlı"}
+                </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="rounded p-1 text-ink-faint hover:bg-elevated hover:text-ink"
-              aria-label="Kapat"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setShowKeyBox((v) => !v)}
+                className={`rounded p-1.5 transition ${
+                  groqKey.trim()
+                    ? "text-up hover:bg-elevated"
+                    : "text-ink-faint hover:bg-elevated hover:text-ink"
+                }`}
+                title="Groq API Anahtarı Bağla"
+              >
+                <Settings2 className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded p-1 text-ink-faint hover:bg-elevated hover:text-ink"
+                aria-label="Kapat"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
+
+          {showKeyBox ? (
+            <div className="border-b border-line bg-elevated/70 p-2.5 text-[11px]">
+              <div className="mb-1 flex items-center gap-1.5 font-semibold text-ink">
+                <KeyRound className="h-3 w-3 text-accent" />
+                <span>Groq API Anahtarı (İsteğe Bağlı)</span>
+              </div>
+              <input
+                type="password"
+                value={groqKey}
+                onChange={(e) => saveGroqKey(e.target.value)}
+                placeholder="gsk_... (sadece tarayıcında saklanır)"
+                className="fw-input py-1 font-mono text-[11px]"
+              />
+            </div>
+          ) : null}
 
           <div ref={listRef} className="flex-1 space-y-2.5 overflow-y-auto p-3 text-xs">
             {messages.map((m) => (
@@ -209,6 +376,9 @@ export function AtlasAiWidget() {
                 ) : null}
               </div>
             ))}
+            {loading ? (
+              <div className="font-mono text-[11px] text-ink-faint">Groq AI yanıtlıyor...</div>
+            ) : null}
           </div>
 
           <div className="flex gap-1 overflow-x-auto border-t border-line bg-subtle/60 px-2.5 py-1.5">
@@ -216,7 +386,7 @@ export function AtlasAiWidget() {
               <button
                 key={qp}
                 type="button"
-                onClick={() => handleSend(qp)}
+                onClick={() => void handleSend(qp)}
                 className="shrink-0 rounded border border-line bg-panel px-2 py-0.5 text-[10px] text-ink-muted hover:border-accent hover:text-ink"
               >
                 {qp}
@@ -227,7 +397,7 @@ export function AtlasAiWidget() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              handleSend();
+              void handleSend();
             }}
             className="flex items-center gap-1.5 border-t border-line p-2.5"
           >
@@ -235,10 +405,15 @@ export function AtlasAiWidget() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Örn. THYAO nasıl, en çok yükselenler..."
+              placeholder="Maskot'a sor (Örn. THYAO, BTC, sepet)..."
               className="fw-input py-1.5 text-xs"
             />
-            <button type="submit" className="fw-btn-primary shrink-0 px-2.5 py-1.5" aria-label="Gönder">
+            <button
+              type="submit"
+              disabled={loading}
+              className="fw-btn-primary shrink-0 px-2.5 py-1.5"
+              aria-label="Gönder"
+            >
               <Send className="h-3.5 w-3.5" />
             </button>
           </form>
@@ -247,10 +422,13 @@ export function AtlasAiWidget() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="flex items-center gap-2 rounded-full border border-accent/50 bg-panel px-4 py-2.5 text-xs font-bold text-ink shadow-xl transition hover:scale-105 hover:border-accent"
+          className="group flex items-center gap-2.5 rounded-full border border-accent/60 bg-panel py-1.5 pl-2 pr-4 text-xs font-bold text-ink shadow-xl transition hover:scale-105 hover:border-accent"
         >
-          <Bot className="h-4 w-4 text-accent" />
-          <span>Atlas AI</span>
+          <AtlasMascot size={32} />
+          <div className="text-left leading-tight">
+            <span className="block text-[11px] font-bold text-ink">Atlas AI</span>
+            <span className="block font-mono text-[9px] text-accent">Sor & Analiz Et</span>
+          </div>
         </button>
       )}
     </div>
