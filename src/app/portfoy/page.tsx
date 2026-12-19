@@ -63,6 +63,36 @@ const CAT_COLORS: Record<AssetCategory, string> = {
   INDEX_FX: "bg-[#eab308]",
 };
 
+const DIVIDEND_YIELDS_PCT: Record<string, number> = {
+  "TUPRS.IS": 8.4,
+  "FROTO.IS": 5.8,
+  "TOASO.IS": 6.2,
+  "DOAS.IS": 9.1,
+  "EREGL.IS": 4.5,
+  "BIMAS.IS": 2.9,
+  "AKBNK.IS": 3.8,
+  "GARAN.IS": 3.6,
+  "ISCTR.IS": 3.4,
+  "YKBNK.IS": 3.5,
+  "KCHOL.IS": 3.1,
+  "SAHOL.IS": 3.7,
+  "THYAO.IS": 1.8,
+  "ASELS.IS": 0.9,
+  "ENKAI.IS": 3.2,
+  "CCOLA.IS": 2.1,
+  AAPL: 0.45,
+  MSFT: 0.72,
+  NVDA: 0.03,
+  JPM: 2.3,
+  V: 0.75,
+  MA: 0.58,
+  WMT: 1.3,
+  COST: 0.55,
+  KO: 3.1,
+  JNJ: 3.2,
+  XOM: 3.4,
+};
+
 export default function PortfolioPage() {
   const router = useRouter();
   const { user, loginAsDemo, currency, snapshot, quoteMap, pushToast } = useApp();
@@ -198,6 +228,10 @@ export default function PortfolioPage() {
       dominantCat,
       dominantWeightPct: Math.round(dominantWeight * 100),
       realReturnPct,
+      annualDividend: enrichedItems.reduce((acc, row) => {
+        const y = DIVIDEND_YIELDS_PCT[row.symbol] ?? 0;
+        return acc + (row.currentVal * y) / 100;
+      }, 0),
     };
   }, [enrichedItems]);
 
@@ -780,6 +814,36 @@ export default function PortfolioPage() {
                   )}
                 </tbody>
               </table>
+            </div>
+          </div>
+
+          <div className="fw-card p-4">
+            <div className="flex items-center justify-between border-b border-line pb-2.5">
+              <h2 className="text-sm font-bold text-ink">Temettü & Pasif Gelir Projeksiyonu</h2>
+              <span className="font-mono text-[10px] text-ink-faint">YILLIK TAHMİN</span>
+            </div>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="rounded-md border border-line bg-subtle p-3">
+                <p className="font-mono text-[10px] text-ink-faint">YILLIK TEMETTÜ</p>
+                <p className="mt-1 font-mono text-lg font-bold text-up tabular-nums">
+                  {formatPrice(summary.annualDividend, currency)}
+                </p>
+              </div>
+              <div className="rounded-md border border-line bg-subtle p-3">
+                <p className="font-mono text-[10px] text-ink-faint">AYLIK ORTALAMA</p>
+                <p className="mt-1 font-mono text-lg font-bold text-ink tabular-nums">
+                  {formatPrice(summary.annualDividend / 12, currency)}
+                </p>
+              </div>
+              <div className="rounded-md border border-line bg-subtle p-3">
+                <p className="font-mono text-[10px] text-ink-faint">PORTFÖY VERİMİ</p>
+                <p className="mt-1 font-mono text-lg font-bold text-accent tabular-nums">
+                  %
+                  {summary.totalValue > 0
+                    ? ((summary.annualDividend / summary.totalValue) * 100).toFixed(2)
+                    : "0.00"}
+                </p>
+              </div>
             </div>
           </div>
 

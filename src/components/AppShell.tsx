@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -14,6 +14,7 @@ import {
   Menu,
   Moon,
   Newspaper,
+  Radar,
   Search,
   Settings2,
   Sun,
@@ -31,6 +32,7 @@ const NAV_GROUPS = [
     items: [
       { href: "/", label: "Piyasa Özeti", icon: Activity },
       { href: "/grafik", label: "Grafik Stüdyosu", icon: CandlestickChart },
+      { href: "/analiz", label: "Piyasa Analizi", icon: Radar },
       { href: "/araclar", label: "Simülasyon & Araçlar", icon: Calculator },
       { href: "/makro", label: "Makro & Haberler", icon: Newspaper },
     ],
@@ -105,6 +107,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [quickSearch, setQuickSearch] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [cmdQuery, setCmdQuery] = useState("");
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+        setCmdQuery("");
+      } else if (e.key === "Escape") {
+        setCmdOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const cmdAssets = useMemo(() => {
+    const q = cmdQuery.trim().toLowerCase();
+    const list = snapshot?.quotes ?? [];
+    if (!q) return list.slice(0, 8);
+    return list
+      .filter(
+        (item) =>
+          item.symbol.toLowerCase().includes(q) ||
+          item.shortCode.toLowerCase().includes(q) ||
+          item.name.toLowerCase().includes(q) ||
+          item.sector.toLowerCase().includes(q)
+      )
+      .slice(0, 10);
+  }, [cmdQuery, snapshot]);
 
   const searchResults = useMemo(() => {
     const q = quickSearch.trim().toLowerCase();
@@ -503,10 +536,71 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span>
               {BRAND.name} — {BRAND.tagline}
             </span>
-            <span>Veriler bilgilendirme amaçlıdır; yatırım tavsiyesi değildir.</span>
+            <span>Kısayol: Ctrl+K · Veriler bilgilendirme amaçlıdır.</span>
           </div>
         </footer>
       </div>
+
+      {cmdOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4 pt-20 backdrop-blur-[2px]"
+          onClick={() => setCmdOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg overflow-hidden rounded-xl border border-line-strong bg-panel shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2 border-b border-line px-3.5 py-2.5">
+              <Search className="h-4 w-4 text-accent" />
+              <input
+                type="text"
+                autoFocus
+                value={cmdQuery}
+                onChange={(e) => setCmdQuery(e.target.value)}
+                placeholder="Sembol, şirket, sektör veya sayfa ara..."
+                className="w-full bg-transparent text-sm text-ink placeholder-ink-faint outline-none"
+              />
+              <kbd className="rounded border border-line bg-subtle px-1.5 py-0.5 font-mono text-[10px] text-ink-faint">
+                ESC
+              </kbd>
+            </div>
+            <div className="max-h-80 overflow-y-auto p-2">
+              <p className="px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-faint">
+                Varlıklar ({cmdAssets.length})
+              </p>
+              {cmdAssets.map((item) => {
+                const p = currency === "TRY" ? item.priceTRY : item.priceUSD;
+                const pos = item.changePct24h >= 0;
+                return (
+                  <button
+                    key={item.symbol}
+                    type="button"
+                    onClick={() => {
+                      setCmdOpen(false);
+                      router.push(`/grafik?symbol=${encodeURIComponent(item.symbol)}`);
+                    }}
+                    className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-xs hover:bg-elevated"
+                  >
+                    <div>
+                      <span className="font-mono font-bold text-ink">{item.shortCode}</span>
+                      <span className="ml-2 text-ink-muted">{item.name}</span>
+                      <span className="ml-2 font-mono text-[10px] text-ink-faint">
+                        {item.sector}
+                      </span>
+                    </div>
+                    <div className="font-mono tabular-nums">
+                      <span className="text-ink">{formatPrice(p, currency)}</span>
+                      <span className={`ml-2 ${pos ? "text-up" : "text-down"}`}>
+                        {formatPercent(item.changePct24h)}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
