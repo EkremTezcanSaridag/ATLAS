@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="atlasCoinGrad" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff8a42" />
+      <stop offset="50%" stop-color="#f06820" />
+      <stop offset="100%" stop-color="#b84309" />
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="#111418" stroke="url(#atlasCoinGrad)" stroke-width="3" />
+  <circle cx="32" cy="32" r="24" stroke="#f06820" stroke-opacity="0.35" stroke-width="1.2" stroke-dasharray="3 3" />
+  <path d="M32 14L19 46H25.2L28 38.5H36L38.8 46H45L32 14ZM29.8 33.5L32 27.2L34.2 33.5H29.8Z" fill="#f4f5f7" />
+  <rect x="30.5" y="10" width="3" height="6" rx="1" fill="#f06820" />
+  <rect x="30.5" y="48" width="3" height="6" rx="1" fill="#f06820" />
+</svg>

@@ -95,6 +95,23 @@ body {
   animation-play-state: paused;
 }
 
+@keyframes atlas-coin-spin {
+  0% {
+    transform: perspective(600px) rotateY(0deg) scale(1);
+  }
+  50% {
+    transform: perspective(600px) rotateY(180deg) scale(1.06);
+  }
+  100% {
+    transform: perspective(600px) rotateY(360deg) scale(1);
+  }
+}
+
+.animate-coin-spin {
+  animation: atlas-coin-spin 0.9s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  transform-style: preserve-3d;
+}
+
 @layer components {
   .fw-card {
     @apply rounded-lg border border-line bg-panel;

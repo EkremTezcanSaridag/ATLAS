@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -20,6 +20,8 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
+import { AtlasCoinMark } from "@/components/AtlasLogo";
+import { RouteTransitionLoader } from "@/components/RouteTransitionLoader";
 import { BRAND } from "@/lib/brand";
 import { formatNumber, formatPercent, formatPrice } from "@/lib/format";
 
@@ -65,31 +67,11 @@ const TICKER_SYMBOLS = [
 
 function BrandLogo() {
   return (
-    <Link href="/" className="flex items-center gap-2.5">
-      <svg
-        width="26"
-        height="26"
-        viewBox="0 0 28 28"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        className="shrink-0"
-        aria-hidden="true"
-      >
-        <rect
-          x="1"
-          y="1"
-          width="26"
-          height="26"
-          rx="6"
-          fill="var(--bg-elevated)"
-          stroke="var(--border-strong)"
-          strokeWidth="1.2"
-        />
-        <line x1="9.5" y1="5.5" x2="9.5" y2="22.5" stroke="var(--text-secondary)" strokeWidth="1.5" strokeLinecap="round" />
-        <rect x="7" y="10" width="5" height="8" rx="1" fill="var(--text-primary)" />
-        <line x1="18.5" y1="5.5" x2="18.5" y2="22.5" stroke="var(--accent)" strokeWidth="1.5" strokeLinecap="round" />
-        <rect x="16" y="8" width="5" height="9.5" rx="1" fill="var(--accent)" />
-      </svg>
+    <Link href="/" className="group flex items-center gap-2.5">
+      <AtlasCoinMark
+        size={28}
+        className="transition-transform duration-500 group-hover:[transform:perspective(400px)_rotateY(180deg)]"
+      />
       <div className="leading-none">
         <span className="text-[15px] font-bold tracking-tight text-ink">
           {BRAND.name}
@@ -343,6 +325,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen bg-app text-ink">
+      <Suspense fallback={null}>
+        <RouteTransitionLoader />
+      </Suspense>
       <aside className="sticky top-0 hidden h-screen w-[236px] shrink-0 border-r border-line lg:block print:hidden">
         {sidebarContent}
       </aside>
