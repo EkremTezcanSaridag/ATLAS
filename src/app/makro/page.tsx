@@ -142,67 +142,68 @@ function MacroNewsContent() {
     return data.news.find((n) => n.id === selectedNewsId) ?? null;
   }, [selectedNewsId, data]);
 
-  if (selectedArticle) {
-    const sent = SENTIMENT_STYLE[selectedArticle.sentiment] ?? SENTIMENT_STYLE.NOTR;
-    return (
-      <div className="mx-auto max-w-3xl space-y-4">
-        <button
-          type="button"
-          onClick={() => router.push("/makro")}
-          className="fw-btn-ghost py-1.5 text-xs"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Tüm Makro & Haberlere Dön</span>
-        </button>
-
-        <article className="fw-card p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2 font-mono">
-              <span className="rounded bg-subtle px-2 py-0.5 font-bold text-ink">
-                {selectedArticle.category}
-              </span>
-              <span className={`rounded px-2 py-0.5 font-semibold ${sent.cls}`}>
-                {sent.label}
-              </span>
-            </div>
-            <span className="text-ink-faint">
-              {selectedArticle.source} · {formatRelativeTimeTR(selectedArticle.publishedAt)}
-            </span>
-          </div>
-
-          <h1 className="mt-4 text-xl font-bold leading-snug text-ink">
-            {selectedArticle.title}
-          </h1>
-
-          <div className="mt-4 rounded-lg border border-line bg-subtle p-4">
-            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-accent">
-              HABER ÖZETİ
-            </p>
-            <p className="mt-2 text-sm leading-relaxed text-ink">
-              {selectedArticle.summary}
-            </p>
-          </div>
-
-          {selectedArticle.url && selectedArticle.url !== "#" ? (
-            <div className="mt-5 flex justify-end">
-              <a
-                href={selectedArticle.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="fw-btn-primary text-xs"
-              >
-                <span>Orijinal Kaynağa Git</span>
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-            </div>
-          ) : null}
-        </article>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-4">
+      {selectedArticle ? (
+        <div className="mx-auto max-w-3xl space-y-4">
+          <button
+            type="button"
+            onClick={() => router.push("/makro")}
+            className="fw-btn-ghost py-1.5 text-xs"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Tüm Makro & Haberlere Dön</span>
+          </button>
+
+          <article className="fw-card p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 font-mono">
+                <span className="rounded bg-subtle px-2 py-0.5 font-bold text-ink">
+                  {selectedArticle.category}
+                </span>
+                <span
+                  className={`rounded px-2 py-0.5 font-semibold ${
+                    (SENTIMENT_STYLE[selectedArticle.sentiment] ?? SENTIMENT_STYLE.NOTR).cls
+                  }`}
+                >
+                  {(SENTIMENT_STYLE[selectedArticle.sentiment] ?? SENTIMENT_STYLE.NOTR).label}
+                </span>
+              </div>
+              <span className="text-ink-faint">
+                {selectedArticle.source} · {formatRelativeTimeTR(selectedArticle.publishedAt)}
+              </span>
+            </div>
+
+            <h1 className="mt-4 text-xl font-bold leading-snug text-ink">
+              {selectedArticle.title}
+            </h1>
+
+            <div className="mt-4 rounded-lg border border-line bg-subtle p-4">
+              <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-accent">
+                HABER ÖZETİ
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-ink">
+                {selectedArticle.summary}
+              </p>
+            </div>
+
+            {selectedArticle.url && selectedArticle.url !== "#" ? (
+              <div className="mt-5 flex justify-end">
+                <a
+                  href={selectedArticle.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="fw-btn-primary text-xs"
+                >
+                  <span>Orijinal Kaynağa Git</span>
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>
+            ) : null}
+          </article>
+        </div>
+      ) : (
+        <>
       {/* Header + Briefing */}
       <section className="fw-card p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -499,6 +500,8 @@ function MacroNewsContent() {
           </div>
         </section>
       </div>
+        </>
+      )}
     </div>
   );
 }
