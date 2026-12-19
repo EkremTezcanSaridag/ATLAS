@@ -40,10 +40,10 @@ function AtlasMascot({
       xmlns="http://www.w3.org/2000/svg"
       className={`shrink-0 transition-transform duration-300 ${
         mood === "thinking"
-          ? "animate-pulse scale-105"
+          ? "animate-bounce scale-105"
           : mood === "happy"
             ? "-translate-y-0.5 scale-105"
-            : "group-hover:rotate-6 group-hover:scale-105"
+            : "animate-mascot-float group-hover:rotate-6 group-hover:scale-110"
       }`}
       aria-hidden="true"
     >
@@ -95,12 +95,12 @@ function AtlasMascot({
           <path d="M36 33C37.5 30 41 30 42.5 33" stroke="#16c784" strokeWidth="2.6" strokeLinecap="round" />
         </>
       ) : (
-        <>
+        <g className="animate-mascot-blink">
           <circle cx="24.5" cy="32.2" r="3.4" fill="#16c784" />
           <circle cx="39.5" cy="32.2" r="3.4" fill="#16c784" />
           <circle cx="25.7" cy="31" r="1.2" fill="#ffffff" />
           <circle cx="40.7" cy="31" r="1.2" fill="#ffffff" />
-        </>
+        </g>
       )}
       {/* Mouth */}
       <path

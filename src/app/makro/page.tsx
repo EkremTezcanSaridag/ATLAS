@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import { Calendar, ExternalLink, Newspaper, RefreshCw, Search } from "lucide-react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, Calendar, ExternalLink, Newspaper, RefreshCw, Search } from "lucide-react";
 import type {
   MacroOverviewResponse,
   NewsCategory,
@@ -24,7 +25,11 @@ const SENTIMENT_STYLE: Record<NewsSentiment, { label: string; cls: string }> = {
   TEMKINLI: { label: "Temkinli", cls: "bg-accent-soft text-accent" },
 };
 
-export default function MacroNewsPage() {
+function MacroNewsContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const selectedNewsId = searchParams.get("haber");
+
   const [data, setData] = useState<MacroOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [regionFilter, setRegionFilter] = useState<"ALL" | "TR" | "US" | "GLOBAL">("ALL");
@@ -60,13 +65,141 @@ export default function MacroNewsPage() {
     return data.news.filter((item) => {
       if (newsTab !== "ALL" && item.category !== newsTab) return false;
       if (!q) return true;
-      return (
+      const selectedArticle = useMemo(() => {
+    if (!selectedNewsId || !data) return null;
+    return data.news.find((n) => n.id === selectedNewsId) ?? null;
+  }, [selectedNewsId, data]);
+
+  if (selectedArticle) {
+    const sent = SENTIMENT_STYLE[selectedArticle.sentiment];
+    return (
+      <div className="mx-auto max-w-3xl space-y-4">
+        <button
+          type="button"
+          onClick={() => router.push("/makro")}
+          className="fw-btn-ghost py-1.5 text-xs"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>Tüm Makro & Haberlere Dön</span>
+        </button>
+
+        <article className="fw-card p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 font-mono">
+              <span className="rounded bg-subtle px-2 py-0.5 font-bold text-ink">
+                {selectedArticle.category}
+              </span>
+              <span className={`rounded px-2 py-0.5 font-semibold ${sent.cls}`}>
+                {sent.label}
+              </span>
+            </div>
+            <span className="text-ink-faint">
+              {selectedArticle.source} · {formatRelativeTimeTR(selectedArticle.publishedAt)}
+            </span>
+          </div>
+
+          <h1 className="mt-4 text-xl font-bold leading-snug text-ink">
+            {selectedArticle.title}
+          </h1>
+
+          <div className="mt-4 rounded-lg border border-line bg-subtle p-4">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-accent">
+              HABER ÖZETİ
+            </p>
+            <p className="mt-2 text-sm leading-relaxed text-ink">
+              {selectedArticle.summary}
+            </p>
+          </div>
+
+          {selectedArticle.url && selectedArticle.url !== "#" ? (
+            <div className="mt-5 flex justify-end">
+              <a
+                href={selectedArticle.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="fw-btn-primary text-xs"
+              >
+                <span>Orijinal Kaynağa Git</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          ) : null}
+        </article>
+      </div>
+    );
+  }
+
+  return (
         item.title.toLowerCase().includes(q) ||
         item.summary.toLowerCase().includes(q) ||
         item.source.toLowerCase().includes(q)
       );
     });
   }, [data, newsTab, newsQuery]);
+
+  const selectedArticle = useMemo(() => {
+    if (!selectedNewsId || !data) return null;
+    return data.news.find((n) => n.id === selectedNewsId) ?? null;
+  }, [selectedNewsId, data]);
+
+  if (selectedArticle) {
+    const sent = SENTIMENT_STYLE[selectedArticle.sentiment];
+    return (
+      <div className="mx-auto max-w-3xl space-y-4">
+        <button
+          type="button"
+          onClick={() => router.push("/makro")}
+          className="fw-btn-ghost py-1.5 text-xs"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>Tüm Makro & Haberlere Dön</span>
+        </button>
+
+        <article className="fw-card p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 font-mono">
+              <span className="rounded bg-subtle px-2 py-0.5 font-bold text-ink">
+                {selectedArticle.category}
+              </span>
+              <span className={`rounded px-2 py-0.5 font-semibold ${sent.cls}`}>
+                {sent.label}
+              </span>
+            </div>
+            <span className="text-ink-faint">
+              {selectedArticle.source} · {formatRelativeTimeTR(selectedArticle.publishedAt)}
+            </span>
+          </div>
+
+          <h1 className="mt-4 text-xl font-bold leading-snug text-ink">
+            {selectedArticle.title}
+          </h1>
+
+          <div className="mt-4 rounded-lg border border-line bg-subtle p-4">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-accent">
+              HABER ÖZETİ
+            </p>
+            <p className="mt-2 text-sm leading-relaxed text-ink">
+              {selectedArticle.summary}
+            </p>
+          </div>
+
+          {selectedArticle.url && selectedArticle.url !== "#" ? (
+            <div className="mt-5 flex justify-end">
+              <a
+                href={selectedArticle.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="fw-btn-primary text-xs"
+              >
+                <span>Orijinal Kaynağa Git</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          ) : null}
+        </article>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -217,7 +350,71 @@ export default function MacroNewsPage() {
             ) : (
               filteredNews.map((item) => {
                 const sent = SENTIMENT_STYLE[item.sentiment];
-                return (
+                const selectedArticle = useMemo(() => {
+    if (!selectedNewsId || !data) return null;
+    return data.news.find((n) => n.id === selectedNewsId) ?? null;
+  }, [selectedNewsId, data]);
+
+  if (selectedArticle) {
+    const sent = SENTIMENT_STYLE[selectedArticle.sentiment];
+    return (
+      <div className="mx-auto max-w-3xl space-y-4">
+        <button
+          type="button"
+          onClick={() => router.push("/makro")}
+          className="fw-btn-ghost py-1.5 text-xs"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>Tüm Makro & Haberlere Dön</span>
+        </button>
+
+        <article className="fw-card p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 font-mono">
+              <span className="rounded bg-subtle px-2 py-0.5 font-bold text-ink">
+                {selectedArticle.category}
+              </span>
+              <span className={`rounded px-2 py-0.5 font-semibold ${sent.cls}`}>
+                {sent.label}
+              </span>
+            </div>
+            <span className="text-ink-faint">
+              {selectedArticle.source} · {formatRelativeTimeTR(selectedArticle.publishedAt)}
+            </span>
+          </div>
+
+          <h1 className="mt-4 text-xl font-bold leading-snug text-ink">
+            {selectedArticle.title}
+          </h1>
+
+          <div className="mt-4 rounded-lg border border-line bg-subtle p-4">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-accent">
+              HABER ÖZETİ
+            </p>
+            <p className="mt-2 text-sm leading-relaxed text-ink">
+              {selectedArticle.summary}
+            </p>
+          </div>
+
+          {selectedArticle.url && selectedArticle.url !== "#" ? (
+            <div className="mt-5 flex justify-end">
+              <a
+                href={selectedArticle.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="fw-btn-primary text-xs"
+              >
+                <span>Orijinal Kaynağa Git</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          ) : null}
+        </article>
+      </div>
+    );
+  }
+
+  return (
                   <article key={item.id} className="py-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
                       <div className="flex items-center gap-1.5 font-mono">
@@ -232,9 +429,13 @@ export default function MacroNewsPage() {
                         {item.source} · {formatRelativeTimeTR(item.publishedAt)}
                       </span>
                     </div>
-                    <h3 className="mt-1.5 text-sm font-bold leading-snug text-ink">
+                    <button
+                      type="button"
+                      onClick={() => router.push(`/makro?haber=${encodeURIComponent(item.id)}`)}
+                      className="mt-1.5 text-left text-sm font-bold leading-snug text-ink hover:text-accent"
+                    >
                       {item.title}
-                    </h3>
+                    </button>
                     <p className="mt-1 text-xs leading-relaxed text-ink-muted">
                       {item.summary}
                     </p>
@@ -299,5 +500,19 @@ export default function MacroNewsPage() {
         </section>
       </div>
     </div>
+  );
+}
+
+export default function MacroNewsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="fw-card flex h-64 items-center justify-center text-xs text-ink-muted">
+          Makro & haberler yükleniyor...
+        </div>
+      }
+    >
+      <MacroNewsContent />
+    </Suspense>
   );
 }

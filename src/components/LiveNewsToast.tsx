@@ -14,16 +14,21 @@ export function LiveNewsToast() {
 
   useEffect(() => {
     let active = true;
-    apiFetch("/api/macro", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (active && Array.isArray(d?.news) && d.news.length > 0) {
-          setNews(d.news);
-        }
-      })
-      .catch(() => {});
+    const loadNews = () => {
+      apiFetch("/api/macro", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (active && Array.isArray(d?.news) && d.news.length > 0) {
+            setNews(d.news);
+          }
+        })
+        .catch(() => {});
+    };
+    loadNews();
+    const refreshTimer = setInterval(loadNews, 60000);
     return () => {
       active = false;
+      clearInterval(refreshTimer);
     };
   }, []);
 
@@ -74,7 +79,11 @@ export function LiveNewsToast() {
           </button>
         </div>
 
-        <Link href="/makro" onClick={() => setVisible(false)} className="mt-1.5 block group">
+        <Link
+          href={`/makro?haber=${encodeURIComponent(item.id)}`}
+          onClick={() => setVisible(false)}
+          className="mt-1.5 block group"
+        >
           <p className="line-clamp-2 text-xs font-semibold leading-snug text-ink group-hover:text-accent">
             {item.title}
           </p>

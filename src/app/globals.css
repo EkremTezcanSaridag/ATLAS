@@ -112,6 +112,33 @@ body {
   transform-style: preserve-3d;
 }
 
+@keyframes atlas-mascot-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(2deg);
+  }
+}
+
+@keyframes atlas-mascot-blink {
+  0%, 92%, 100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.12);
+  }
+}
+
+.animate-mascot-float {
+  animation: atlas-mascot-float 2.6s ease-in-out infinite;
+}
+
+.animate-mascot-blink {
+  transform-origin: center 32px;
+  animation: atlas-mascot-blink 3.8s ease-in-out infinite;
+}
+
 @layer components {
   .fw-card {
     @apply rounded-lg border border-line bg-panel;
