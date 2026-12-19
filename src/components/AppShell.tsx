@@ -9,7 +9,6 @@ import {
   Briefcase,
   Calculator,
   CandlestickChart,
-  GitCompareArrows,
   LogIn,
   LogOut,
   Menu,
@@ -36,7 +35,6 @@ const NAV_GROUPS = [
     items: [
       { href: "/", label: "Piyasa Özeti", icon: Activity },
       { href: "/grafik", label: "Grafik Stüdyosu", icon: CandlestickChart },
-      { href: "/karsilastir", label: "Varlık Kıyaslama", icon: GitCompareArrows },
       { href: "/analiz", label: "Piyasa Analizi", icon: Radar },
       { href: "/araclar", label: "Simülasyon & Araçlar", icon: Calculator },
       { href: "/makro", label: "Makro & Haberler", icon: Newspaper },
