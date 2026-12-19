@@ -30,7 +30,7 @@ async function pickGroqModel(apiKey: string): Promise<string> {
 }
 
 export async function POST(req: NextRequest) {
-  const apiKey = process.env.GROQ_API_KEY;
+  const apiKey = process.env.GROQ_API_KEY || process.env.groq;
   if (!apiKey) {
     return NextResponse.json(
       { error: "GROQ_API_KEY tanımlı değil." },
