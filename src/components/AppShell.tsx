@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
+import { AtlasAiWidget } from "@/components/AtlasAiWidget";
 import { AtlasCoinMark } from "@/components/AtlasLogo";
 import { RouteTransitionLoader } from "@/components/RouteTransitionLoader";
 import { BRAND } from "@/lib/brand";
@@ -540,6 +541,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </footer>
       </div>
+
+      <AtlasAiWidget />
 
       {cmdOpen ? (
         <div
