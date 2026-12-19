@@ -5,7 +5,7 @@ import { Calculator, RefreshCw, Scale, ShieldAlert, TrendingUp } from "lucide-re
 import { useApp } from "@/components/AppProvider";
 import { ASSET_CATALOG } from "@/lib/assets";
 import { formatNumber, formatPercent, formatPrice, formatQuantity } from "@/lib/format";
-import type { SimulationSeriesResult } from "@/app/api/simulate/route";
+import { apiFetch, type SimulationSeriesResult } from "@/lib/client-api";
 
 type ToolTab = "DCA" | "SPREAD" | "RISK";
 
@@ -47,7 +47,7 @@ export default function ToolsStudioPage() {
         amount: String(Math.max(100, Number(simAmount) || 5000)),
         currency,
       });
-      const res = await fetch(`/api/simulate?${qs.toString()}`, { cache: "no-store" });
+      const res = await apiFetch(`/api/simulate?${qs.toString()}`, { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         setSimResults(data.results ?? []);

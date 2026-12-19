@@ -6,6 +6,7 @@
 # Next.js
 /.next/
 /out/
+/.api_stash_pages/
 
 # Production
 /build

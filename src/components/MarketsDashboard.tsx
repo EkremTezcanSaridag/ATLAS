@@ -17,6 +17,7 @@ import { AssetCategory, CATEGORY_LABELS } from "@/lib/assets";
 import { formatNumber, formatPercent, formatPrice, formatRelativeTimeTR } from "@/lib/format";
 import type { MacroOverviewResponse } from "@/lib/macro-news";
 import type { CandlePoint } from "@/lib/market-data";
+import { apiFetch } from "@/lib/client-api";
 
 type FilterTab = "ALL" | "FAVORITES" | AssetCategory;
 type SortKey = "default" | "price" | "change";
@@ -69,7 +70,7 @@ export function MarketsDashboard() {
 
   useEffect(() => {
     let active = true;
-    fetch(
+    apiFetch(
       `/api/candles?symbol=${encodeURIComponent(spotSymbol)}&tf=1H&currency=${currency}`,
       { cache: "no-store" }
     )
@@ -87,7 +88,7 @@ export function MarketsDashboard() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/macro", { cache: "no-store" })
+    apiFetch("/api/macro", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (active && d) setMacroPreview(d);

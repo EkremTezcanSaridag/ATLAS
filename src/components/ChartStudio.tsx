@@ -48,6 +48,7 @@ import {
   detectSupportResistance,
 } from "@/lib/indicators";
 import type { CandlePoint, HistoryRange, MarketQuote, Timeframe } from "@/lib/market-data";
+import { apiFetch } from "@/lib/client-api";
 
 type ChartStyle = "CANDLE" | "AREA" | "LINE";
 type DrawingTool =
@@ -209,7 +210,7 @@ export function ChartStudio() {
     setDraftStart(null);
     setMeasureBox(null);
 
-    fetch(
+    apiFetch(
       `/api/candles?symbol=${encodeURIComponent(symbol)}&tf=${encodeURIComponent(timeframe)}&range=${encodeURIComponent(historyRange)}&currency=${currency}`,
       { cache: "no-store" }
     )
@@ -239,7 +240,7 @@ export function ChartStudio() {
       return;
     }
     let active = true;
-    fetch(
+    apiFetch(
       `/api/candles?symbol=${encodeURIComponent(compareSymbol)}&tf=${encodeURIComponent(timeframe)}&range=${encodeURIComponent(historyRange)}&currency=${currency}`,
       { cache: "no-store" }
     )
@@ -268,7 +269,7 @@ export function ChartStudio() {
       return;
     }
 
-    fetch(`/api/drawings?symbol=${encodeURIComponent(symbol)}`, { cache: "no-store" })
+    apiFetch(`/api/drawings?symbol=${encodeURIComponent(symbol)}`, { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!active || !data) return;
@@ -672,7 +673,7 @@ export function ChartStudio() {
 
       setDrawings((prev) => [...prev, localItem]);
       try {
-        const res = await fetch("/api/drawings", {
+        const res = await apiFetch("/api/drawings", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -705,7 +706,7 @@ export function ChartStudio() {
         return next;
       });
       if (user && !id.startsWith("local-")) {
-        await fetch(`/api/drawings/${id}`, { method: "DELETE" }).catch(() => {});
+        await apiFetch(`/api/drawings/${id}`, { method: "DELETE" }).catch(() => {});
       }
     },
     [symbol, user]
@@ -721,7 +722,7 @@ export function ChartStudio() {
       } catch {}
       return;
     }
-    await fetch(`/api/drawings?symbol=${encodeURIComponent(symbol)}`, {
+    await apiFetch(`/api/drawings?symbol=${encodeURIComponent(symbol)}`, {
       method: "DELETE",
     }).catch(() => {});
   }, [symbol, user]);
@@ -789,7 +790,7 @@ export function ChartStudio() {
 
     setSavingAlert(true);
     try {
-      const res = await fetch("/api/alerts", {
+      const res = await apiFetch("/api/alerts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

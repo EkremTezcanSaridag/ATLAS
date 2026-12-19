@@ -11,6 +11,7 @@ import React, {
 } from "react";
 import type { MarketQuote, MarketSnapshot } from "@/lib/market-data";
 import { formatPrice } from "@/lib/format";
+import { apiFetch } from "@/lib/client-api";
 
 export interface ClientUser {
   id: string;
@@ -156,7 +157,7 @@ export function AppProvider({
 
   const refreshUser = useCallback(async () => {
     try {
-      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      const res = await apiFetch("/api/auth/me", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         setUser(data.user ?? null);
@@ -164,13 +165,17 @@ export function AppProvider({
     } catch {}
   }, []);
 
+  useEffect(() => {
+    void refreshUser();
+  }, [refreshUser]);
+
   const refreshWatchlist = useCallback(async () => {
     if (!user) {
       setWatchlist(["GRAMALTIN", "BTCUSDT", "THYAO.IS", "NVDA"]);
       return;
     }
     try {
-      const res = await fetch("/api/watchlist", { cache: "no-store" });
+      const res = await apiFetch("/api/watchlist", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         setWatchlist(Array.isArray(data.symbols) ? data.symbols : []);
@@ -184,7 +189,7 @@ export function AppProvider({
       return;
     }
     try {
-      const res = await fetch("/api/alerts", { cache: "no-store" });
+      const res = await apiFetch("/api/alerts", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         setAlerts(Array.isArray(data.alerts) ? data.alerts : []);
@@ -194,7 +199,7 @@ export function AppProvider({
 
   const refreshMarkets = useCallback(async (force = false) => {
     try {
-      const res = await fetch(`/api/markets${force ? "?refresh=1" : ""}`, {
+      const res = await apiFetch(`/api/markets${force ? "?refresh=1" : ""}`, {
         cache: "no-store",
       });
       if (res.ok) {
@@ -252,7 +257,7 @@ export function AppProvider({
         triggeringIdsRef.current.add(alert.id);
         void (async () => {
           try {
-            const res = await fetch(`/api/alerts/${alert.id}`, {
+            const res = await apiFetch(`/api/alerts/${alert.id}`, {
               method: "PATCH",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
@@ -307,7 +312,7 @@ export function AppProvider({
         prev.includes(symbol) ? prev.filter((s) => s !== symbol) : [...prev, symbol]
       );
       try {
-        const res = await fetch("/api/watchlist", {
+        const res = await apiFetch("/api/watchlist", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ symbol }),
@@ -323,7 +328,7 @@ export function AppProvider({
   );
 
   const logout = useCallback(async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await apiFetch("/api/auth/logout", { method: "POST" });
     setUser(null);
     setAlerts([]);
     pushToast({
@@ -335,7 +340,7 @@ export function AppProvider({
 
   const loginAsDemo = useCallback(async (): Promise<boolean> => {
     try {
-      const res = await fetch("/api/auth/demo", { method: "POST" });
+      const res = await apiFetch("/api/auth/demo", { method: "POST" });
       if (!res.ok) return false;
       const data = await res.json();
       setUser(data.user);

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { formatRelativeTimeTR } from "@/lib/format";
+import { apiFetch } from "@/lib/client-api";
 
 interface SystemStatusPayload {
   runtime: {
@@ -65,8 +66,8 @@ export default function SettingsPage() {
     setLoadingStatus(true);
     try {
       const [stRes, sessRes] = await Promise.all([
-        fetch("/api/system/status", { cache: "no-store" }),
-        user ? fetch("/api/auth/sessions", { cache: "no-store" }) : Promise.resolve(null),
+        apiFetch("/api/system/status", { cache: "no-store" }),
+        user ? apiFetch("/api/auth/sessions", { cache: "no-store" }) : Promise.resolve(null),
       ]);
       if (stRes.ok) setStatus(await stRes.json());
       if (sessRes && sessRes.ok) {
@@ -86,7 +87,7 @@ export default function SettingsPage() {
     e.preventDefault();
     setPwLoading(true);
     try {
-      const res = await fetch("/api/auth/password", {
+      const res = await apiFetch("/api/auth/password", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ currentPassword, newPassword }),
@@ -113,7 +114,7 @@ export default function SettingsPage() {
   };
 
   const handleRevokeSession = async (id?: string) => {
-    await fetch(`/api/auth/sessions${id ? `?id=${encodeURIComponent(id)}` : ""}`, {
+    await apiFetch(`/api/auth/sessions${id ? `?id=${encodeURIComponent(id)}` : ""}`, {
       method: "DELETE",
     });
     await loadAll();

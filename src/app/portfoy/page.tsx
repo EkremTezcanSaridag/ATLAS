@@ -21,6 +21,7 @@ import {
   formatQuantity,
   formatRelativeTimeTR,
 } from "@/lib/format";
+import { apiFetch } from "@/lib/client-api";
 
 interface PortfolioItemRow {
   id: string;
@@ -89,7 +90,7 @@ export default function PortfolioPage() {
     }
     setLoading(true);
     try {
-      const res = await fetch("/api/portfolio", { cache: "no-store" });
+      const res = await apiFetch("/api/portfolio", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         setItems(data.items ?? []);
@@ -245,7 +246,7 @@ export default function PortfolioPage() {
 
     setSubmitting(true);
     try {
-      const res = await fetch("/api/portfolio", {
+      const res = await apiFetch("/api/portfolio", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -279,7 +280,7 @@ export default function PortfolioPage() {
   };
 
   const handleDeletePosition = async (id: string) => {
-    const res = await fetch(`/api/portfolio/${id}`, { method: "DELETE" });
+    const res = await apiFetch(`/api/portfolio/${id}`, { method: "DELETE" });
     if (res.ok) {
       await loadPortfolio();
       pushToast({
@@ -296,7 +297,7 @@ export default function PortfolioPage() {
     if (!goalTitle.trim() || !Number.isFinite(amt) || amt <= 0) return;
     setSavingGoal(true);
     try {
-      const res = await fetch("/api/goals", {
+      const res = await apiFetch("/api/goals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -320,7 +321,7 @@ export default function PortfolioPage() {
   };
 
   const handleDeleteGoal = async (id: string) => {
-    await fetch(`/api/goals/${id}`, { method: "DELETE" });
+    await apiFetch(`/api/goals/${id}`, { method: "DELETE" });
     await loadPortfolio();
   };
 

@@ -6,6 +6,7 @@ import { ASSET_CATALOG, CATEGORY_LABELS } from "@/lib/assets";
 import { formatPercent, formatPrice } from "@/lib/format";
 import { calculateEMA } from "@/lib/indicators";
 import type { CandlePoint, HistoryRange, MarketQuote, Timeframe } from "@/lib/market-data";
+import { apiFetch } from "@/lib/client-api";
 
 interface SecondaryChartPaneProps {
   symbol: string;
@@ -33,7 +34,7 @@ export function SecondaryChartPane({
   useEffect(() => {
     let active = true;
     setLoading(true);
-    fetch(
+    apiFetch(
       `/api/candles?symbol=${encodeURIComponent(symbol)}&tf=${encodeURIComponent(timeframe)}&range=${encodeURIComponent(range)}&currency=${currency}`,
       { cache: "no-store" }
     )

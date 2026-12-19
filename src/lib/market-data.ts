@@ -336,6 +336,7 @@ async function fetchYahooSingle(yahooSymbol: string): Promise<RawLiveTicker | nu
 
 async function fetchYahooTickers(): Promise<Map<string, RawLiveTicker>> {
   const result = new Map<string, RawLiveTicker>();
+  if (typeof window !== "undefined") return result; // Avoid browser CORS errors in static mode
   const symbols = [
     "USDTRY=X",
     "EURTRY=X",
@@ -765,7 +766,7 @@ export async function getAssetCandles(
     asset.yahooSymbol ??
     (asset.derivedFromGoldGram ? "GC=F" : asset.derivedFromSilverGram ? "SI=F" : undefined);
 
-  if (!liveCandles && yahooSym) {
+  if (!liveCandles && yahooSym && typeof window === "undefined") {
     try {
       const { range: yRange, interval: yInterval } = resolveYahooParams(timeframe, range);
       const res = await fetchWithTimeout(

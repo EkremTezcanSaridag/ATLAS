@@ -1,0 +1,817 @@
+"use client";
+
+import { ASSET_CATALOG, getAssetBySymbol } from "@/lib/assets";
+import { getAssetCandles, getMarketSnapshot, HistoryRange, marketDiagnostics, Timeframe } from "@/lib/market-data";
+
+export const IS_STATIC_MODE = process.env.NEXT_PUBLIC_STATIC_MODE === "true";
+
+export interface SimulationSeriesResult {
+  symbol: string;
+  shortCode: string;
+  name: string;
+  totalInvested: number;
+  finalValue: number;
+  profit: number;
+  roiPct: number;
+  cagrPct: number;
+  maxDrawdownPct: number;
+  unitsAccumulated: number;
+  points: Array<{ time: number; value: number; invested: number }>;
+}
+
+interface StoredUser {
+  id: string;
+  email: string;
+  name: string;
+  password: string;
+  createdAt: string;
+}
+
+interface StoredDb {
+  users: StoredUser[];
+  currentUserId: string | null;
+  sessions: Array<{
+    id: string;
+    userId: string;
+    tokenPrefix: string;
+    isCurrent: boolean;
+    createdAt: string;
+    expiresAt: string;
+  }>;
+  watchlist: Record<string, string[]>;
+  portfolio: Record<string, Array<{
+    id: string;
+    symbol: string;
+    name: string;
+    category: string;
+    quantity: number;
+    avgCost: number;
+    costCurrency: "TRY" | "USD";
+    note: string | null;
+    updatedAt: string;
+  }>>;
+  transactions: Record<string, Array<{
+    id: string;
+    symbol: string;
+    name: string;
+    category: string;
+    side: "BUY" | "SELL";
+    quantity: number;
+    unitPrice: number;
+    currency: "TRY" | "USD";
+    note: string | null;
+    executedAt: string;
+  }>>;
+  goals: Record<string, Array<{
+    id: string;
+    title: string;
+    targetSymbol: string;
+    targetAmount: number;
+  }>>;
+  alerts: Record<string, Array<{
+    id: string;
+    symbol: string;
+    assetName: string;
+    condition: "ABOVE" | "BELOW";
+    targetPrice: number;
+    currency: "TRY" | "USD";
+    note: string | null;
+    status: "ACTIVE" | "TRIGGERED" | "DISMISSED";
+    triggeredPrice: number | null;
+    triggeredAt: string | null;
+    createdAt: string;
+  }>>;
+  drawings: Record<string, Array<{
+    id: string;
+    symbol: string;
+    timeframe: string;
+    tool: string;
+    points: Array<{ time: number; price: number }>;
+    color: string;
+    label: string | null;
+    createdAt: string;
+  }>>;
+}
+
+const STORAGE_KEY = "atlas_static_db_v1";
+
+function createInitialDb(): StoredDb {
+  const demoId = "demo-user-1";
+  const nowIso = new Date().toISOString();
+  const nowSec = Math.floor(Date.now() / 1000);
+
+  return {
+    users: [
+      {
+        id: demoId,
+        email: "demo@atlas.app",
+        name: "Demo Yatırımcı",
+        password: "demo1234",
+        createdAt: nowIso,
+      },
+    ],
+    currentUserId: null,
+    sessions: [],
+    watchlist: {
+      [demoId]: ["GRAMALTIN", "XAUUSD", "BTCUSDT", "ETHUSDT", "THYAO.IS", "ASELS.IS", "NVDA"],
+    },
+    portfolio: {
+      [demoId]: [
+        {
+          id: "p-1",
+          symbol: "GRAMALTIN",
+          name: "Gram Altın (24 Ayar)",
+          category: "METAL",
+          quantity: 28.5,
+          avgCost: 5420,
+          costCurrency: "TRY",
+          note: "Düzenli aylık birikim",
+          updatedAt: nowIso,
+        },
+        {
+          id: "p-2",
+          symbol: "BTCUSDT",
+          name: "Bitcoin",
+          category: "CRYPTO",
+          quantity: 0.085,
+          avgCost: 87200,
+          costCurrency: "USD",
+          note: "Uzun vadeli soğuk cüzdan",
+          updatedAt: nowIso,
+        },
+        {
+          id: "p-3",
+          symbol: "THYAO.IS",
+          name: "Türk Hava Yolları",
+          category: "BIST",
+          quantity: 250,
+          avgCost: 308.4,
+          costCurrency: "TRY",
+          note: "BIST 30 çekirdek pozisyon",
+          updatedAt: nowIso,
+        },
+        {
+          id: "p-4",
+          symbol: "NVDA",
+          name: "NVIDIA Corp.",
+          category: "US_STOCK",
+          quantity: 12,
+          avgCost: 128.5,
+          costCurrency: "USD",
+          note: "Yapay zekâ teması",
+          updatedAt: nowIso,
+        },
+      ],
+    },
+    transactions: {
+      [demoId]: [
+        {
+          id: "tx-1",
+          symbol: "GRAMALTIN",
+          name: "Gram Altın (24 Ayar)",
+          category: "METAL",
+          side: "BUY",
+          quantity: 28.5,
+          unitPrice: 5420,
+          currency: "TRY",
+          note: "Kademeli alım",
+          executedAt: new Date(Date.now() - 86400000 * 14).toISOString(),
+        },
+        {
+          id: "tx-2",
+          symbol: "BTCUSDT",
+          name: "Bitcoin",
+          category: "CRYPTO",
+          side: "BUY",
+          quantity: 0.085,
+          unitPrice: 87200,
+          currency: "USD",
+          note: "Spot alım",
+          executedAt: new Date(Date.now() - 86400000 * 22).toISOString(),
+        },
+      ],
+    },
+    goals: {
+      [demoId]: [
+        { id: "g-1", title: "50 Gram Altın Birikim Hedefi", targetSymbol: "GRAMALTIN", targetAmount: 50 },
+        { id: "g-2", title: "1.000.000 TL Toplam Portföy", targetSymbol: "TRY", targetAmount: 1000000 },
+      ],
+    },
+    alerts: {
+      [demoId]: [
+        {
+          id: "a-1",
+          symbol: "GRAMALTIN",
+          assetName: "Gram Altın (24 Ayar)",
+          condition: "ABOVE",
+          targetPrice: 6250,
+          currency: "TRY",
+          note: "Kâr realizasyonu kontrol seviyesi",
+          status: "ACTIVE",
+          triggeredPrice: null,
+          triggeredAt: null,
+          createdAt: nowIso,
+        },
+        {
+          id: "a-2",
+          symbol: "BTCUSDT",
+          assetName: "Bitcoin",
+          condition: "ABOVE",
+          targetPrice: 105000,
+          currency: "USD",
+          note: "Psikolojik direnç kırılımı",
+          status: "ACTIVE",
+          triggeredPrice: null,
+          triggeredAt: null,
+          createdAt: nowIso,
+        },
+        {
+          id: "a-3",
+          symbol: "THYAO.IS",
+          assetName: "Türk Hava Yolları",
+          condition: "BELOW",
+          targetPrice: 320,
+          currency: "TRY",
+          note: "Kademeli ek alım fırsatı",
+          status: "ACTIVE",
+          triggeredPrice: null,
+          triggeredAt: null,
+          createdAt: nowIso,
+        },
+      ],
+    },
+    drawings: {
+      [demoId]: [
+        {
+          id: "d-1",
+          symbol: "GRAMALTIN",
+          timeframe: "1W",
+          tool: "HORIZONTAL",
+          points: [{ time: nowSec - 86400 * 30, price: 5850 }],
+          color: "#f06820",
+          label: "Güçlü Destek Bölgesi",
+          createdAt: nowIso,
+        },
+      ],
+    },
+  };
+}
+
+function readDb(): StoredDb {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw) as StoredDb;
+  } catch {}
+  const init = createInitialDb();
+  writeDb(init);
+  return init;
+}
+
+function writeDb(db: StoredDb): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+  } catch {}
+}
+
+function makeJsonResponse(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function buildStaticMacro(snapshot: Awaited<ReturnType<typeof getMarketSnapshot>>) {
+  const gramAltin = snapshot.quotes.find((q) => q.symbol === "GRAMALTIN");
+  const xau = snapshot.quotes.find((q) => q.symbol === "XAUUSD");
+  const btc = snapshot.quotes.find((q) => q.symbol === "BTCUSDT");
+  const sorted = [...snapshot.quotes].sort((a, b) => b.changePct24h - a.changePct24h);
+  const topGainer = sorted[0];
+  const topLoser = sorted[sorted.length - 1];
+
+  const formatFutureDate = (daysAhead: number) => {
+    const d = new Date(Date.now() + daysAhead * 86400000);
+    return d.toLocaleDateString("tr-TR", { day: "2-digit", month: "long", weekday: "short" });
+  };
+
+  const now = Date.now();
+  return {
+    indicators: [
+      { id: "tcmb-rate", title: "TCMB Politika Faizi", value: "%37,50", changeLabel: "1 Hafta Repo", trend: "FLAT", region: "TR", source: "TCMB", description: "Türkiye Cumhuriyet Merkez Bankası bir hafta vadeli repo ihale faiz oranı." },
+      { id: "fed-rate", title: "Fed Politika Faizi", value: "%3,50 - %3,75", changeLabel: "FOMC Hedef", trend: "FLAT", region: "US", source: "Federal Reserve", description: "ABD Merkez Bankası federal fonlama faiz hedef aralığı." },
+      { id: "tr-cpi", title: "Türkiye TÜFE (Yıllık)", value: "%25,40", changeLabel: "-1,1 puan", trend: "DOWN", region: "TR", source: "TÜİK", description: "Yıllık tüketici fiyat endeksi değişimi." },
+      { id: "us-cpi", title: "ABD CPI Enflasyon", value: "%2,70", changeLabel: "-0,1 puan", trend: "DOWN", region: "US", source: "BLS", description: "Fed faiz patikası ve ons altın yönü üzerinde belirleyici veri." },
+      { id: "usd-try", title: "USD / TRY Kuru", value: `${snapshot.fx.usdTry.toFixed(2).replace(".", ",")} ₺`, changeLabel: `${snapshot.fx.usdTryChangePct >= 0 ? "+" : ""}%${snapshot.fx.usdTryChangePct.toFixed(2).replace(".", ",")}`, trend: snapshot.fx.usdTryChangePct >= 0 ? "UP" : "DOWN", region: "TR", source: "Piyasa", description: "Gram altın, gümüş ve yabancı hisse TL değerleme çarpanı." },
+      { id: "dxy", title: "Dolar Endeksi (DXY)", value: "103,42", changeLabel: "-%0,24", trend: "DOWN", region: "GLOBAL", source: "ICE", description: "Doların 6 majör para birimine karşı gücü." },
+      { id: "brent", title: "Brent Petrol", value: "$74,85", changeLabel: "+%0,68", trend: "UP", region: "GLOBAL", source: "ICE Brent", description: "Küresel enerji maliyetleri göstergesi." },
+      { id: "xau-macro", title: "Ons Altın (XAU/USD)", value: xau ? `$${xau.priceUSD.toLocaleString("tr-TR", { maximumFractionDigits: 2 })}` : "$4.360", changeLabel: xau ? `${xau.changePct24h >= 0 ? "+" : ""}%${xau.changePct24h.toFixed(2).replace(".", ",")}` : "+%0,45", trend: (xau?.changePct24h ?? 0) >= 0 ? "UP" : "DOWN", region: "GLOBAL", source: "Spot Emtia", description: "Küresel güvenli liman talebinin barometresi." },
+    ],
+    calendar: [
+      { id: "ev-1", dateLabel: formatFutureDate(2), timeLabel: "14:00", country: "TR", title: "TCMB Para Politikası Kurulu (PPK) Faiz Kararı", impact: "YUKSEK", forecast: "%36,00", previous: "%37,50" },
+      { id: "ev-2", dateLabel: formatFutureDate(4), timeLabel: "15:30", country: "US", title: "ABD Tüketici Fiyat Endeksi (TÜFE / CPI)", impact: "YUKSEK", forecast: "%2,6", previous: "%2,7" },
+      { id: "ev-3", dateLabel: formatFutureDate(7), timeLabel: "21:00", country: "US", title: "Fed FOMC Faiz Kararı ve Basın Toplantısı", impact: "YUKSEK", forecast: "%3,75", previous: "%3,75" },
+      { id: "ev-4", dateLabel: formatFutureDate(9), timeLabel: "10:00", country: "TR", title: "TÜİK Aylık & Yıllık Enflasyon (TÜFE)", impact: "YUKSEK", forecast: "%24,2", previous: "%25,4" },
+      { id: "ev-5", dateLabel: formatFutureDate(11), timeLabel: "15:15", country: "EU", title: "Avrupa Merkez Bankası (ECB) Faiz Kararı", impact: "ORTA", forecast: "%2,50", previous: "%2,50" },
+      { id: "ev-6", dateLabel: formatFutureDate(14), timeLabel: "15:30", country: "US", title: "ABD Tarım Dışı İstihdam (NFP)", impact: "YUKSEK", forecast: "175K", previous: "168K" },
+    ],
+    news: [
+      { id: "n-1", title: "Merkez bankalarının altın talebi küresel ons fiyatını yüksek bölgede tutuyor", summary: "Küresel rezerv çeşitlendirme eğilimi ve reel faiz beklentileri ons altın ile yurt içi gram altın fiyatlamasında destekleyici zemin oluşturuyor.", source: "Atlas Makro Masası", url: "https://www.gold.org", category: "ALTIN", sentiment: "POZITIF", publishedAt: new Date(now - 35 * 60000).toISOString(), isLiveRss: false },
+      { id: "n-2", title: "TCMB Para Politikası Kurulu faiz ve likidite mesajları piyasaların odağında", summary: "Enflasyon ana eğilimindeki seyir, sıkı para politikası duruşu ve TL mevduat/tahvil getirileri yakından izleniyor.", source: "Atlas Makro Masası", url: "https://www.tcmb.gov.tr", category: "MAKRO", sentiment: "NOTR", publishedAt: new Date(now - 80 * 60000).toISOString(), isLiveRss: false },
+      { id: "n-3", title: "Fed tutanakları öncesi ABD tahvil faizleri ve Dolar Endeksi (DXY) dengeleniyor", summary: "FOMC üyelerinin faiz patikasına yönelik yönlendirmeleri küresel risk iştahını belirliyor.", source: "Atlas Makro Masası", url: "https://www.federalreserve.gov", category: "MAKRO", sentiment: "TEMKINLI", publishedAt: new Date(now - 140 * 60000).toISOString(), isLiveRss: false },
+      { id: "n-4", title: "Bitcoin ve Ethereum spot ETF girişleri kripto piyasasında likiditeyi artırıyor", summary: "Kurumsal talep ve zincir üstü borsa rezervlerindeki azalış majör kripto varlıklarda hareketliliği canlı tutuyor.", source: "Atlas Kripto Özeti", url: "https://coinmarketcap.com", category: "KRIPTO", sentiment: "POZITIF", publishedAt: new Date(now - 195 * 60000).toISOString(), isLiveRss: false },
+      { id: "n-5", title: "BIST 30'da havacılık ve savunma hisseleri bilanço beklentileriyle öne çıkıyor", summary: "İhracat ağırlıklı şirketlerin döviz bazlı gelir yapısı endeks genelinde seçici hisse hareketlerini destekliyor.", source: "Atlas Borsa Notu", url: "https://www.borsaistanbul.com", category: "BORSA", sentiment: "POZITIF", publishedAt: new Date(now - 260 * 60000).toISOString(), isLiveRss: false },
+      { id: "n-6", title: "Yapay zekâ veri merkezi yatırımları ABD yarı iletken hisselerini gündemde tutuyor", summary: "Bulut sağlayıcılarının artan sermaye harcamaları NVIDIA ve büyük teknoloji şirketlerinin kârlılık tahminlerine yansıyor.", source: "Atlas Global", url: "https://finance.yahoo.com", category: "BORSA", sentiment: "POZITIF", publishedAt: new Date(now - 320 * 60000).toISOString(), isLiveRss: false },
+    ],
+    dailyBriefing: {
+      headline: "Günün Piyasa & Makro Özeti",
+      bullets: [
+        gramAltin ? `Gram altın ${gramAltin.priceTRY.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} ₺ bandında (%${gramAltin.changePct24h.toFixed(2).replace(".", ",")}) işlem görüyor.` : "Kıymetli madenlerde dengeli seyir sürüyor.",
+        btc ? `Kripto cephesinde Bitcoin $${btc.priceUSD.toLocaleString("tr-TR", { maximumFractionDigits: 0 })} seviyesinde (%${btc.changePct24h.toFixed(2).replace(".", ",")}).` : "Kripto piyasasında likidite korunuyor.",
+        topGainer && topLoser ? `Günün öne çıkan yükseleni ${topGainer.shortCode} (+%${topGainer.changePct24h.toFixed(2).replace(".", ",")}), en çok geri çekileni ${topLoser.shortCode} (%${topLoser.changePct24h.toFixed(2).replace(".", ",")}).` : "Endekslerde seçici hareketler izleniyor.",
+      ],
+      updatedAt: snapshot.updatedAt,
+    },
+    rssLiveCount: 0,
+  };
+}
+
+async function handleStaticApi(input: string, init?: RequestInit): Promise<Response> {
+  const url = new URL(input, "http://localhost");
+  const path = url.pathname;
+  const method = (init?.method ?? "GET").toUpperCase();
+  const body = init?.body ? JSON.parse(String(init.body)) : {};
+
+  // --- MARKET & CANDLES & SIMULATE & MACRO ---
+  if (path === "/api/markets") {
+    const force = url.searchParams.get("refresh") === "1";
+    const snapshot = await getMarketSnapshot(force);
+    return makeJsonResponse(snapshot);
+  }
+
+  if (path === "/api/candles") {
+    const symbol = url.searchParams.get("symbol") ?? "GRAMALTIN";
+    const tf = (url.searchParams.get("tf") ?? "1D") as Timeframe;
+    const range = (url.searchParams.get("range") ?? "5Y") as HistoryRange;
+    const currency = url.searchParams.get("currency") === "USD" ? "USD" : "TRY";
+    const data = await getAssetCandles(symbol, tf, currency, range);
+    return makeJsonResponse(data);
+  }
+
+  if (path === "/api/simulate") {
+    const symbols = (url.searchParams.get("symbols") ?? "GRAMALTIN,BTCUSDT,THYAO.IS,NVDA")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 4);
+    const mode = url.searchParams.get("mode") === "LUMP" ? "LUMP" : "DCA";
+    const years = Number(url.searchParams.get("years") ?? "5") || 5;
+    const rangeMap: Record<number, HistoryRange> = { 1: "1Y", 3: "3Y", 5: "5Y", 10: "10Y" };
+    const range = rangeMap[years] ?? "5Y";
+    const amount = Math.max(100, Number(url.searchParams.get("amount") ?? "5000") || 5000);
+    const currency = url.searchParams.get("currency") === "USD" ? "USD" : "TRY";
+
+    const results = await Promise.all(
+      symbols.map(async (sym) => {
+        const { quote, candles } = await getAssetCandles(sym, "1M", currency, range);
+        const slice = candles.slice(-Math.max(Math.min(candles.length, years * 12), 6));
+        let units = 0;
+        let invested = 0;
+        let peakVal = 0;
+        let maxDrawdown = 0;
+        const points: Array<{ time: number; value: number; invested: number }> = [];
+
+        slice.forEach((bar, idx) => {
+          const price = Math.max(bar.close, 0.0001);
+          if (mode === "DCA") {
+            units += amount / price;
+            invested += amount;
+          } else if (idx === 0) {
+            units = amount / price;
+            invested = amount;
+          }
+          const val = units * price;
+          if (val > peakVal) peakVal = val;
+          if (peakVal > 0) {
+            const dd = ((peakVal - val) / peakVal) * 100;
+            if (dd > maxDrawdown) maxDrawdown = dd;
+          }
+          points.push({ time: bar.time, value: Math.round(val * 100) / 100, invested: Math.round(invested * 100) / 100 });
+        });
+
+        const finalValue = points[points.length - 1]?.value ?? 0;
+        const profit = finalValue - invested;
+        const roiPct = invested > 0 ? (profit / invested) * 100 : 0;
+        const effYears = Math.max(0.5, slice.length / 12);
+        const cagrPct = invested > 0 && finalValue > 0 ? (Math.pow(finalValue / invested, 1 / effYears) - 1) * 100 : 0;
+
+        return {
+          symbol: quote.symbol,
+          shortCode: quote.shortCode,
+          name: quote.name,
+          totalInvested: Math.round(invested * 100) / 100,
+          finalValue: Math.round(finalValue * 100) / 100,
+          profit: Math.round(profit * 100) / 100,
+          roiPct: Math.round(roiPct * 100) / 100,
+          cagrPct: Math.round(cagrPct * 100) / 100,
+          maxDrawdownPct: Math.round(maxDrawdown * 100) / 100,
+          unitsAccumulated: Math.round(units * 10000) / 10000,
+          points,
+        };
+      })
+    );
+    results.sort((a, b) => b.finalValue - a.finalValue);
+    return makeJsonResponse({ mode, years, amount, currency, results });
+  }
+
+  if (path === "/api/macro") {
+    const snapshot = await getMarketSnapshot();
+    return makeJsonResponse(buildStaticMacro(snapshot));
+  }
+
+  const db = readDb();
+
+  if (path === "/api/system/status") {
+    const snapshot = await getMarketSnapshot();
+    const totalPositions = Object.values(db.portfolio).reduce((a, b) => a + b.length, 0);
+    const totalTx = Object.values(db.transactions).reduce((a, b) => a + b.length, 0);
+    const totalAlerts = Object.values(db.alerts).reduce((a, b) => a + b.length, 0);
+    const totalDrawings = Object.values(db.drawings).reduce((a, b) => a + b.length, 0);
+    const totalGoals = Object.values(db.goals).reduce((a, b) => a + b.length, 0);
+
+    return makeJsonResponse({
+      runtime: {
+        nodeVersion: "Static (Pages)",
+        platform: "browser",
+        uptimeSeconds: 0,
+        database: "GitHub Pages (LocalStorage) · Yerelde SQLite",
+        historyDepth: "2010–2026 (16 Yıl / 15dk–1A)",
+      },
+      marketFeed: {
+        mode: snapshot.mode,
+        trackedAssets: ASSET_CATALOG.length,
+        liveUpstreamAssets: snapshot.liveCount,
+        fallbackAssets: ASSET_CATALOG.length - snapshot.liveCount,
+        lastFetchMs: marketDiagnostics.lastFetchMs,
+        cacheHits: marketDiagnostics.cacheHits,
+        cacheMisses: marketDiagnostics.cacheMisses,
+        updatedAt: snapshot.updatedAt,
+      },
+      databaseStats: {
+        users: db.users.length,
+        activeSessions: db.sessions.length,
+        portfolioPositions: totalPositions,
+        transactions: totalTx,
+        priceAlerts: totalAlerts,
+        savedDrawings: totalDrawings,
+        savingsGoals: totalGoals,
+      },
+    });
+  }
+
+  // --- AUTH ---
+  const currentUser = db.users.find((u) => u.id === db.currentUserId) ?? null;
+
+  if (path === "/api/auth/me") {
+    return makeJsonResponse({
+      user: currentUser
+        ? { id: currentUser.id, name: currentUser.name, email: currentUser.email, createdAt: currentUser.createdAt }
+        : null,
+    });
+  }
+
+  if (path === "/api/auth/demo" && method === "POST") {
+    const demo = db.users[0];
+    db.currentUserId = demo.id;
+    db.sessions = [
+      {
+        id: `sess-${Date.now()}`,
+        userId: demo.id,
+        tokenPrefix: "pages-dm••••",
+        isCurrent: true,
+        createdAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 86400000 * 14).toISOString(),
+      },
+    ];
+    writeDb(db);
+    return makeJsonResponse({
+      user: { id: demo.id, name: demo.name, email: demo.email, createdAt: demo.createdAt },
+    });
+  }
+
+  if (path === "/api/auth/login" && method === "POST") {
+    const email = String(body.email ?? "").trim().toLowerCase();
+    const password = String(body.password ?? "");
+    const u = db.users.find((x) => x.email === email && x.password === password);
+    if (!u) return makeJsonResponse({ error: "E-posta veya şifre hatalı." }, 401);
+    db.currentUserId = u.id;
+    db.sessions.unshift({
+      id: `sess-${Date.now()}`,
+      userId: u.id,
+      tokenPrefix: `${Math.random().toString(16).slice(2, 10)}••••`,
+      isCurrent: true,
+      createdAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 86400000 * 14).toISOString(),
+    });
+    writeDb(db);
+    return makeJsonResponse({
+      user: { id: u.id, name: u.name, email: u.email, createdAt: u.createdAt },
+    });
+  }
+
+  if (path === "/api/auth/register" && method === "POST") {
+    const name = String(body.name ?? "").trim();
+    const email = String(body.email ?? "").trim().toLowerCase();
+    const password = String(body.password ?? "");
+    if (name.length < 2 || !email.includes("@") || password.length < 6) {
+      return makeJsonResponse({ error: "Geçersiz kayıt bilgileri." }, 400);
+    }
+    if (db.users.some((x) => x.email === email)) {
+      return makeJsonResponse({ error: "Bu e-posta ile kayıtlı hesap zaten var." }, 409);
+    }
+    const newUser: StoredUser = {
+      id: `u-${Date.now()}`,
+      name,
+      email,
+      password,
+      createdAt: new Date().toISOString(),
+    };
+    db.users.push(newUser);
+    db.currentUserId = newUser.id;
+    db.watchlist[newUser.id] = ["GRAMALTIN", "BTCUSDT", "THYAO.IS", "NVDA"];
+    db.portfolio[newUser.id] = [];
+    db.transactions[newUser.id] = [];
+    db.goals[newUser.id] = [];
+    db.alerts[newUser.id] = [];
+    db.drawings[newUser.id] = [];
+    db.sessions.unshift({
+      id: `sess-${Date.now()}`,
+      userId: newUser.id,
+      tokenPrefix: `${Math.random().toString(16).slice(2, 10)}••••`,
+      isCurrent: true,
+      createdAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 86400000 * 14).toISOString(),
+    });
+    writeDb(db);
+    return makeJsonResponse(
+      { user: { id: newUser.id, name: newUser.name, email: newUser.email, createdAt: newUser.createdAt } },
+      201
+    );
+  }
+
+  if (path === "/api/auth/logout" && method === "POST") {
+    db.currentUserId = null;
+    writeDb(db);
+    return makeJsonResponse({ ok: true });
+  }
+
+  if (path === "/api/auth/password" && method === "PATCH") {
+    if (!currentUser) return makeJsonResponse({ error: "Oturum açın." }, 401);
+    if (currentUser.password !== body.currentPassword) {
+      return makeJsonResponse({ error: "Mevcut şifre yanlış." }, 400);
+    }
+    currentUser.password = String(body.newPassword ?? "");
+    writeDb(db);
+    return makeJsonResponse({ ok: true });
+  }
+
+  if (path === "/api/auth/sessions") {
+    if (!currentUser) return makeJsonResponse({ error: "Yetkisiz." }, 401);
+    if (method === "GET") {
+      return makeJsonResponse({
+        sessions: db.sessions.filter((s) => s.userId === currentUser.id),
+      });
+    }
+    if (method === "DELETE") {
+      const id = url.searchParams.get("id");
+      db.sessions = db.sessions.filter((s) =>
+        s.userId !== currentUser.id ? true : id ? s.id !== id || s.isCurrent : s.isCurrent
+      );
+      writeDb(db);
+      return makeJsonResponse({ ok: true });
+    }
+  }
+
+  // --- WATCHLIST ---
+  if (path === "/api/watchlist") {
+    if (!currentUser) return makeJsonResponse({ symbols: [] });
+    const list = db.watchlist[currentUser.id] ?? [];
+    if (method === "GET") return makeJsonResponse({ symbols: list });
+    if (method === "POST") {
+      const sym = String(body.symbol ?? "");
+      const exists = list.includes(sym);
+      db.watchlist[currentUser.id] = exists ? list.filter((s) => s !== sym) : [...list, sym];
+      writeDb(db);
+      return makeJsonResponse({ symbol: sym, favorited: !exists });
+    }
+  }
+
+  // --- PORTFOLIO ---
+  if (path === "/api/portfolio") {
+    if (!currentUser) return makeJsonResponse({ error: "Giriş yapın." }, 401);
+    const items = db.portfolio[currentUser.id] ?? [];
+    const transactions = db.transactions[currentUser.id] ?? [];
+    const goals = db.goals[currentUser.id] ?? [];
+
+    if (method === "GET") return makeJsonResponse({ items, transactions, goals });
+    if (method === "POST") {
+      const asset = getAssetBySymbol(String(body.symbol ?? ""));
+      if (!asset) return makeJsonResponse({ error: "Varlık bulunamadı." }, 404);
+      const qty = Number(body.quantity);
+      const cost = Number(body.avgCost);
+      const cur: "TRY" | "USD" = body.costCurrency === "USD" ? "USD" : "TRY";
+      const existing = items.find((i) => i.symbol === asset.symbol && i.costCurrency === cur);
+      const nowIso = new Date().toISOString();
+      if (existing) {
+        const newQty = existing.quantity + qty;
+        existing.avgCost = (existing.quantity * existing.avgCost + qty * cost) / newQty;
+        existing.quantity = newQty;
+        existing.updatedAt = nowIso;
+      } else {
+        items.unshift({
+          id: `p-${Date.now()}`,
+          symbol: asset.symbol,
+          name: asset.name,
+          category: asset.category,
+          quantity: qty,
+          avgCost: cost,
+          costCurrency: cur,
+          note: body.note ?? null,
+          updatedAt: nowIso,
+        });
+      }
+      transactions.unshift({
+        id: `tx-${Date.now()}`,
+        symbol: asset.symbol,
+        name: asset.name,
+        category: asset.category,
+        side: "BUY",
+        quantity: qty,
+        unitPrice: cost,
+        currency: cur,
+        note: body.note ?? null,
+        executedAt: nowIso,
+      });
+      db.portfolio[currentUser.id] = items;
+      db.transactions[currentUser.id] = transactions;
+      writeDb(db);
+      return makeJsonResponse({ ok: true }, 201);
+    }
+  }
+
+  if (path.startsWith("/api/portfolio/") && method === "DELETE") {
+    if (!currentUser) return makeJsonResponse({ error: "Yetkisiz." }, 401);
+    const id = path.replace("/api/portfolio/", "");
+    const items = db.portfolio[currentUser.id] ?? [];
+    const target = items.find((i) => i.id === id);
+    db.portfolio[currentUser.id] = items.filter((i) => i.id !== id);
+    if (target) {
+      const tx = db.transactions[currentUser.id] ?? [];
+      tx.unshift({
+        id: `tx-${Date.now()}`,
+        symbol: target.symbol,
+        name: target.name,
+        category: target.category,
+        side: "SELL",
+        quantity: target.quantity,
+        unitPrice: target.avgCost,
+        currency: target.costCurrency,
+        note: "Pozisyon kapatıldı",
+        executedAt: new Date().toISOString(),
+      });
+      db.transactions[currentUser.id] = tx;
+    }
+    writeDb(db);
+    return makeJsonResponse({ ok: true });
+  }
+
+  // --- GOALS ---
+  if (path === "/api/goals" && method === "POST") {
+    if (!currentUser) return makeJsonResponse({ error: "Yetkisiz." }, 401);
+    const goals = db.goals[currentUser.id] ?? [];
+    const g = {
+      id: `g-${Date.now()}`,
+      title: String(body.title ?? "Hedef"),
+      targetSymbol: String(body.targetSymbol ?? "TRY"),
+      targetAmount: Number(body.targetAmount) || 1,
+    };
+    goals.unshift(g);
+    db.goals[currentUser.id] = goals;
+    writeDb(db);
+    return makeJsonResponse({ goal: g }, 201);
+  }
+
+  if (path.startsWith("/api/goals/") && method === "DELETE") {
+    if (!currentUser) return makeJsonResponse({ error: "Yetkisiz." }, 401);
+    const id = path.replace("/api/goals/", "");
+    db.goals[currentUser.id] = (db.goals[currentUser.id] ?? []).filter((g) => g.id !== id);
+    writeDb(db);
+    return makeJsonResponse({ ok: true });
+  }
+
+  // --- ALERTS ---
+  if (path === "/api/alerts") {
+    if (!currentUser) return makeJsonResponse({ alerts: [] });
+    const list = db.alerts[currentUser.id] ?? [];
+    if (method === "GET") return makeJsonResponse({ alerts: list });
+    if (method === "POST") {
+      const asset = getAssetBySymbol(String(body.symbol ?? ""));
+      if (!asset) return makeJsonResponse({ error: "Varlık bulunamadı." }, 404);
+      const alert = {
+        id: `a-${Date.now()}`,
+        symbol: asset.symbol,
+        assetName: asset.name,
+        condition: (body.condition === "BELOW" ? "BELOW" : "ABOVE") as "ABOVE" | "BELOW",
+        targetPrice: Number(body.targetPrice) || 1,
+        currency: (body.currency === "USD" ? "USD" : "TRY") as "TRY" | "USD",
+        note: body.note ?? null,
+        status: "ACTIVE" as const,
+        triggeredPrice: null,
+        triggeredAt: null,
+        createdAt: new Date().toISOString(),
+      };
+      list.unshift(alert);
+      db.alerts[currentUser.id] = list;
+      writeDb(db);
+      return makeJsonResponse({ alert }, 201);
+    }
+  }
+
+  if (path.startsWith("/api/alerts/")) {
+    if (!currentUser) return makeJsonResponse({ error: "Yetkisiz." }, 401);
+    const id = path.replace("/api/alerts/", "");
+    const list = db.alerts[currentUser.id] ?? [];
+    if (method === "PATCH") {
+      const target = list.find((a) => a.id === id);
+      if (!target) return makeJsonResponse({ error: "Bulunamadı." }, 404);
+      target.status = body.status ?? target.status;
+      if (target.status === "TRIGGERED") {
+        target.triggeredPrice = Number(body.triggeredPrice ?? target.targetPrice);
+        target.triggeredAt = new Date().toISOString();
+      } else if (target.status === "ACTIVE") {
+        target.triggeredPrice = null;
+        target.triggeredAt = null;
+      }
+      writeDb(db);
+      return makeJsonResponse({ alert: target });
+    }
+    if (method === "DELETE") {
+      db.alerts[currentUser.id] = list.filter((a) => a.id !== id);
+      writeDb(db);
+      return makeJsonResponse({ ok: true });
+    }
+  }
+
+  // --- DRAWINGS ---
+  if (path === "/api/drawings") {
+    if (!currentUser) return makeJsonResponse({ drawings: [] });
+    const list = db.drawings[currentUser.id] ?? [];
+    const sym = url.searchParams.get("symbol");
+    if (method === "GET") {
+      return makeJsonResponse({
+        drawings: sym ? list.filter((d) => d.symbol === sym) : list,
+      });
+    }
+    if (method === "POST") {
+      const drawing = {
+        id: `d-${Date.now()}`,
+        symbol: String(body.symbol ?? "GRAMALTIN"),
+        timeframe: String(body.timeframe ?? "1D"),
+        tool: String(body.tool ?? "TRENDLINE"),
+        points: Array.isArray(body.points) ? body.points : [],
+        color: String(body.color ?? "#f06820"),
+        label: body.label ?? null,
+        createdAt: new Date().toISOString(),
+      };
+      list.push(drawing);
+      db.drawings[currentUser.id] = list;
+      writeDb(db);
+      return makeJsonResponse({ drawing }, 201);
+    }
+    if (method === "DELETE" && sym) {
+      db.drawings[currentUser.id] = list.filter((d) => d.symbol !== sym);
+      writeDb(db);
+      return makeJsonResponse({ ok: true });
+    }
+  }
+
+  if (path.startsWith("/api/drawings/") && method === "DELETE") {
+    if (!currentUser) return makeJsonResponse({ error: "Yetkisiz." }, 401);
+    const id = path.replace("/api/drawings/", "");
+    db.drawings[currentUser.id] = (db.drawings[currentUser.id] ?? []).filter((d) => d.id !== id);
+    writeDb(db);
+    return makeJsonResponse({ ok: true });
+  }
+
+  return makeJsonResponse({ error: "Not found" }, 404);
+}
+
+/**
+ * Unified API fetch helper:
+ * - Locally / Server mode: hits real Next.js API routes + SQLite/Prisma.
+ * - GitHub Pages static export mode: executes seamlessly in browser with live Binance CORS + LocalStorage.
+ */
+export async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
+  if (IS_STATIC_MODE) {
+    return handleStaticApi(input, init);
+  }
+  return fetch(input, init);
+}

@@ -16,6 +16,7 @@ import {
 import { useApp } from "@/components/AppProvider";
 import { ASSET_CATALOG, CATEGORY_LABELS } from "@/lib/assets";
 import { formatPercent, formatPrice, formatRelativeTimeTR } from "@/lib/format";
+import { apiFetch } from "@/lib/client-api";
 
 function AlertsContent() {
   const router = useRouter();
@@ -74,7 +75,7 @@ function AlertsContent() {
 
     setSubmitting(true);
     try {
-      const res = await fetch("/api/alerts", {
+      const res = await apiFetch("/api/alerts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -112,7 +113,7 @@ function AlertsContent() {
     target: number,
     cur: "TRY" | "USD"
   ) => {
-    const res = await fetch(`/api/alerts/${alertId}`, {
+    const res = await apiFetch(`/api/alerts/${alertId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status: "TRIGGERED", triggeredPrice: target }),
@@ -136,7 +137,7 @@ function AlertsContent() {
   };
 
   const handleStatusChange = async (alertId: string, status: "ACTIVE" | "DISMISSED") => {
-    await fetch(`/api/alerts/${alertId}`, {
+    await apiFetch(`/api/alerts/${alertId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),
@@ -145,7 +146,7 @@ function AlertsContent() {
   };
 
   const handleDelete = async (alertId: string) => {
-    await fetch(`/api/alerts/${alertId}`, { method: "DELETE" });
+    await apiFetch(`/api/alerts/${alertId}`, { method: "DELETE" });
     await refreshAlerts();
   };
 

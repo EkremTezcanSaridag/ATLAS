@@ -34,3 +34,10 @@ Tarayıcıda `http://localhost:3000` adresini açın.
 ### Hazır Demo Hesabı
 - **E-posta:** `demo@atlas.app`
 - **Şifre:** `demo1234`
+
+## GitHub Pages Yayınlama (Çift Modlu Mimari)
+
+Bu depo hem yerel **Next.js API + Prisma/SQLite** modunda hem de **GitHub Pages statik modunda** çalışır:
+- Statik derleme `PAGES_BASE_PATH=/ATLAS npm run build:pages` komutuyla `./out` klasörüne üretilip `gh-pages` dalına yayınlanır.
+- GitHub deposunda **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `gh-pages` / `(root)`** seçmeniz yeterlidir.
+- Statik modda canlı Binance verisi, 2010–2026 tarihsel grafikler, çizimler, DCA simülasyonu, portföy, alarmlar ve oturum sistemi tarayıcı içi veri motoru + `localStorage` ile eksiksiz çalışır.

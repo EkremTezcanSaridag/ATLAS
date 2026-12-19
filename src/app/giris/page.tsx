@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Check } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { formatPercent, formatPrice } from "@/lib/format";
+import { apiFetch } from "@/lib/client-api";
 
 const PREVIEW_SYMBOLS = ["GRAMALTIN", "BTCUSDT", "THYAO.IS", "NVDA"];
 
@@ -23,7 +24,7 @@ export default function LoginPage() {
     setError(null);
     setLoading(true);
     try {
-      const res = await fetch("/api/auth/login", {
+      const res = await apiFetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),

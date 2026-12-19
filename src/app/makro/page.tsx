@@ -8,6 +8,7 @@ import type {
   NewsSentiment,
 } from "@/lib/macro-news";
 import { formatRelativeTimeTR } from "@/lib/format";
+import { apiFetch } from "@/lib/client-api";
 
 const NEWS_TABS: Array<{ id: "ALL" | NewsCategory; label: string }> = [
   { id: "ALL", label: "Tümü" },
@@ -33,7 +34,7 @@ export default function MacroNewsPage() {
   const fetchMacro = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/macro", { cache: "no-store" });
+      const res = await apiFetch("/api/macro", { cache: "no-store" });
       if (res.ok) {
         const json = (await res.json()) as MacroOverviewResponse;
         setData(json);
