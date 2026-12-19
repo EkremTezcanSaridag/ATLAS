@@ -237,16 +237,35 @@ export default function ComparePage() {
 
     const zeroY = toY(0);
 
-    const curves = seriesList.map((s) => {
+    const rawCurves = seriesList.map((s) => {
       const pts = s.points.map((p, i) => `${toX(i).toFixed(1)},${toY(p.pct).toFixed(1)}`).join(" ");
       const last = s.points[s.points.length - 1];
+      const endY = toY(last?.pct ?? 0);
       return {
         ...s,
         svgPoints: pts,
         endX: toX(s.points.length - 1),
-        endY: toY(last?.pct ?? 0),
+        endY,
+        labelY: endY,
       };
     });
+
+    // De-overlap right-edge % labels vertically (minimum 14px separation)
+    const byY = [...rawCurves].sort((a, b) => a.labelY - b.labelY);
+    for (let i = 1; i < byY.length; i++) {
+      if (byY[i].labelY - byY[i - 1].labelY < 14) {
+        byY[i].labelY = byY[i - 1].labelY + 14;
+      }
+    }
+    for (let i = byY.length - 1; i >= 0; i--) {
+      if (byY[i].labelY > H - padB) {
+        byY[i].labelY = H - padB;
+        if (i > 0 && byY[i].labelY - byY[i - 1].labelY < 14) {
+          byY[i - 1].labelY = byY[i].labelY - 14;
+        }
+      }
+    }
+    const curves = rawCurves;
 
     return { W, H, padL, padR, padT, padB, plotW, plotH, toX, toY, yTicks, xTicks, zeroY, curves };
   }, [seriesList, sampleCount, dateLabels]);
@@ -543,7 +562,7 @@ export default function ComparePage() {
                 <circle cx={c.endX} cy={c.endY} r="3.5" fill={c.color} />
                 <text
                   x={c.endX + 7}
-                  y={c.endY + 3.5}
+                  y={c.labelY + 3.5}
                   fill={c.color}
                   fontSize="10.5"
                   fontWeight="700"

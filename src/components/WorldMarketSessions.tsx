@@ -114,9 +114,10 @@ function computeStatuses(now: Date): SessionStatus[] {
 }
 
 export function WorldMarketSessions() {
-  const [statuses, setStatuses] = useState<SessionStatus[]>(() => computeStatuses(new Date()));
+  const [statuses, setStatuses] = useState<SessionStatus[]>([]);
 
   useEffect(() => {
+    setStatuses(computeStatuses(new Date()));
     const id = setInterval(() => setStatuses(computeStatuses(new Date())), 30_000);
     return () => clearInterval(id);
   }, []);

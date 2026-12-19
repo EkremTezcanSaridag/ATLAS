@@ -55,9 +55,12 @@ function stripCdataAndTags(raw: string): string {
   return raw
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
     .replace(/<[^>]+>/g, " ")
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(Number(dec)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
     .replace(/&amp;/g, "&")
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
+    .replace(/&apos;/g, "'")
+    .replace(/&nbsp;/g, " ")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/\s+/g, " ")
@@ -66,13 +69,13 @@ function stripCdataAndTags(raw: string): string {
 
 function classifyCategory(text: string): NewsCategory {
   const lower = text.toLowerCase();
-  if (/altın|altin|gümüş|gumus|ons|gold|silver|emtia|kuyumcu|maden/.test(lower)) {
+  if (/altın|altin|gümüş|gumus|\bons\b|\bgold\b|\bsilver\b|emtia|kuyumcu|maden|petrol|brent/.test(lower)) {
     return "ALTIN";
   }
-  if (/bitcoin|btc|eth|kripto|crypto|solana|blockchain|binance|coin/.test(lower)) {
+  if (/bitcoin|\bbtc\b|\beth\b|ethereum|kripto|crypto|solana|blockchain|binance|altcoin|dogecoin|ripple|\bxrp\b/.test(lower)) {
     return "KRIPTO";
   }
-  if (/bist|borsa|hisse|nasdaq|s&p|thyao|nvidia|apple|bilanço|endeks/.test(lower)) {
+  if (/\bbist\b|borsa|hisse|nasdaq|s&p|thyao|nvidia|apple|bilanço|endeks|temettü|halka arz/.test(lower)) {
     return "BORSA";
   }
   return "MAKRO";
@@ -462,8 +465,10 @@ export async function getMacroOverview(): Promise<MacroOverviewResponse> {
       ),
     ]);
     const seenTitles = new Set<string>();
+    const nonFinanceNoise = /deprem|süper lig|galatasaray|fenerbahçe|beşiktaş|cinayet|trafik kazası|hava durumu|magazin/i;
     const liveItems: NewsItem[] = [];
     for (const item of feeds.flat()) {
+      if (nonFinanceNoise.test(item.title)) continue;
       const key = item.title.toLowerCase().slice(0, 48);
       if (seenTitles.has(key)) continue;
       seenTitles.add(key);
