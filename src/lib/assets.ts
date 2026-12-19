@@ -30,14 +30,14 @@ export const CATEGORY_LABELS: Record<AssetCategory, string> = {
   INDEX_FX: "Endeks & Döviz",
 };
 
-export const FALLBACK_USDTRY = 42.85;
-export const FALLBACK_EURTRY = 46.40;
-export const FALLBACK_GBPTRY = 54.35;
-export const FALLBACK_CHFTRY = 48.90;
-export const FALLBACK_EURUSD = 1.083;
+export const FALLBACK_USDTRY = 51.35;
+export const FALLBACK_EURTRY = 54.80;
+export const FALLBACK_GBPTRY = 64.90;
+export const FALLBACK_CHFTRY = 58.20;
+export const FALLBACK_EURUSD = 1.067;
 export const TROY_OUNCE_GRAMS = 31.1034768;
 
-export const FALLBACK_XAUUSD = 4360.0;
+export const FALLBACK_XAUUSD = 3650.0;
 export const FALLBACK_XAGUSD = 52.4;
 export const FALLBACK_XPTUSD = 1140.0;
 export const FALLBACK_XPDUSD = 1065.0;
