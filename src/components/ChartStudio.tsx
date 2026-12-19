@@ -1947,7 +1947,7 @@ export function ChartStudio() {
             <div className="fw-card p-3.5">
               <div className="flex items-center justify-between border-b border-line pb-2">
                 <h3 className="text-xs font-bold text-ink">Kayıtlı Çizimler ({drawings.length})</h3>
-                <span className="font-mono text-[10px] text-ink-faint">{user ? "SQLite" : "Yerel"}</span>
+                <span className="font-mono text-[10px] text-ink-faint">{user ? "Kayıtlı" : "Misafir"}</span>
               </div>
               <div className="mt-2.5 max-h-44 space-y-1.5 overflow-y-auto pr-1">
                 {drawings.length === 0 ? (

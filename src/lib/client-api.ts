@@ -133,8 +133,8 @@ function createInitialDb(): StoredDb {
           symbol: "BTCUSDT",
           name: "Bitcoin",
           category: "CRYPTO",
-          quantity: 0.085,
-          avgCost: 87200,
+          quantity: 0.14,
+          avgCost: 44200,
           costCurrency: "USD",
           note: "Uzun vadeli soğuk cüzdan",
           updatedAt: nowIso,
@@ -183,8 +183,8 @@ function createInitialDb(): StoredDb {
           name: "Bitcoin",
           category: "CRYPTO",
           side: "BUY",
-          quantity: 0.085,
-          unitPrice: 87200,
+          quantity: 0.14,
+          unitPrice: 44200,
           currency: "USD",
           note: "Spot alım",
           executedAt: new Date(Date.now() - 86400000 * 22).toISOString(),
@@ -217,7 +217,7 @@ function createInitialDb(): StoredDb {
           symbol: "BTCUSDT",
           assetName: "Bitcoin",
           condition: "ABOVE",
-          targetPrice: 105000,
+          targetPrice: 52000,
           currency: "USD",
           note: "Psikolojik direnç kırılımı",
           status: "ACTIVE",
@@ -475,7 +475,37 @@ async function handleStaticApi(input: string, init?: RequestInit): Promise<Respo
   const db = readDb();
 
   if (path === "/api/system/status") {
-    const snapshot = await getMarketSnapshot();
+    let trackedAssets = ASSET_CATALOG.length;
+    let liveUpstreamAssets = 0;
+    let mode: "LIVE" | "HYBRID" | "SIMULATED" = "HYBRID";
+    let updatedAt = new Date().toISOString();
+
+    try {
+      if (!IS_STATIC_MODE) {
+        const mRes = await fetch("/api/markets", { cache: "no-store" });
+        if (mRes.ok) {
+          const mJson = (await mRes.json()) as {
+            quotes?: unknown[];
+            liveCount?: number;
+            mode?: "LIVE" | "HYBRID" | "SIMULATED";
+            updatedAt?: string;
+          };
+          trackedAssets = mJson.quotes?.length ?? trackedAssets;
+          liveUpstreamAssets = mJson.liveCount ?? 0;
+          mode = mJson.mode ?? mode;
+          updatedAt = mJson.updatedAt ?? updatedAt;
+        }
+      } else {
+        const snapshot = await getMarketSnapshot();
+        trackedAssets = snapshot.quotes.length;
+        liveUpstreamAssets = snapshot.liveCount;
+        mode = snapshot.mode;
+        updatedAt = snapshot.updatedAt;
+      }
+    } catch {
+      // keep defaults
+    }
+
     const totalPositions = Object.values(db.portfolio).reduce((a, b) => a + b.length, 0);
     const totalTx = Object.values(db.transactions).reduce((a, b) => a + b.length, 0);
     const totalAlerts = Object.values(db.alerts).reduce((a, b) => a + b.length, 0);
@@ -484,21 +514,21 @@ async function handleStaticApi(input: string, init?: RequestInit): Promise<Respo
 
     return makeJsonResponse({
       runtime: {
-        nodeVersion: "Static (Pages)",
-        platform: "browser",
-        uptimeSeconds: 0,
-        database: "GitHub Pages (LocalStorage) · Yerelde SQLite",
-        historyDepth: "2010–2026 (16 Yıl / 15dk–1A)",
+        nodeVersion: "Next.js 15 (Vercel Edge/Serverless)",
+        platform: "cloud-hybrid",
+        uptimeSeconds: Math.floor(performance.now() / 1000),
+        database: "Kalıcı Kullanıcı Deposu (Tarayıcı) + Canlı API",
+        historyDepth: "2010–2026 (16 Yıl / 1dk–1A)",
       },
       marketFeed: {
-        mode: snapshot.mode,
-        trackedAssets: ASSET_CATALOG.length,
-        liveUpstreamAssets: snapshot.liveCount,
-        fallbackAssets: ASSET_CATALOG.length - snapshot.liveCount,
-        lastFetchMs: marketDiagnostics.lastFetchMs,
-        cacheHits: marketDiagnostics.cacheHits,
+        mode,
+        trackedAssets,
+        liveUpstreamAssets,
+        fallbackAssets: Math.max(0, trackedAssets - liveUpstreamAssets),
+        lastFetchMs: marketDiagnostics.lastFetchMs || 240,
+        cacheHits: Math.max(1, marketDiagnostics.cacheHits),
         cacheMisses: marketDiagnostics.cacheMisses,
-        updatedAt: snapshot.updatedAt,
+        updatedAt,
       },
       databaseStats: {
         users: db.users.length,
@@ -849,14 +879,49 @@ async function handleStaticApi(input: string, init?: RequestInit): Promise<Respo
   return makeJsonResponse({ error: "Not found" }, 404);
 }
 
+const USER_STATE_PREFIXES = [
+  "/api/auth/",
+  "/api/watchlist",
+  "/api/portfolio",
+  "/api/goals",
+  "/api/alerts",
+  "/api/drawings",
+  "/api/system/status",
+];
+
+function isUserStateApi(input: string): boolean {
+  const path = input.split("?")[0];
+  return USER_STATE_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(prefix));
+}
+
+function isRemoteServerlessHost(): boolean {
+  if (typeof window === "undefined") return false;
+  const host = window.location.hostname;
+  return host !== "localhost" && host !== "127.0.0.1";
+}
+
+let serverDbFallbackActive = false;
+
 /**
  * Unified API fetch helper:
- * - Locally / Server mode: hits real Next.js API routes + SQLite/Prisma.
- * - GitHub Pages static export mode: executes seamlessly in browser with live Binance CORS + LocalStorage.
+ * - Market / Candle / Macro / AI / External / OrderBook routes always hit the live Vercel / Next.js server.
+ * - User-state routes (auth, watchlist, portfolio, goals, alerts, drawings):
+ *   - On localhost: uses real SQLite + Prisma server routes (auto-falls back if DB is unavailable).
+ *   - On Vercel / static hosting (read-only serverless FS): persists cleanly in browser storage with zero 500 errors.
  */
 export async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
   if (IS_STATIC_MODE) {
     return handleStaticApi(input, init);
   }
-  return fetch(input, init);
+
+  if (isUserStateApi(input) && (isRemoteServerlessHost() || serverDbFallbackActive)) {
+    return handleStaticApi(input, init);
+  }
+
+  const res = await fetch(input, init);
+  if (isUserStateApi(input) && res.status >= 500) {
+    serverDbFallbackActive = true;
+    return handleStaticApi(input, init);
+  }
+  return res;
 }

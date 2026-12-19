@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, Eye, EyeOff } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { apiFetch } from "@/lib/client-api";
 
@@ -14,6 +14,7 @@ export default function RegisterPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -60,10 +61,10 @@ export default function RegisterPage() {
             </h1>
             <ul className="mt-4 space-y-2 text-xs text-ink-muted">
               {[
-                "Altın, gümüş, kripto, BIST ve ABD hisseleri tek panelde",
+                "Altın, gümüş, kripto, BIST, ETF ve global hisseler tek panelde",
                 "Sınırsız grafik çizimi (Trend, Fibonacci, Bölge, Yatay Seviye)",
                 "Gerçek zamanlı tetiklenen hedef fiyat alarmları",
-                "Yerel SQLite veritabanıyla hızlı ve güvenli veri saklama",
+                "Kalıcı kişisel oturum, portföy ve izleme listesi saklama",
               ].map((line, i) => (
                 <li key={i} className="flex items-start gap-2">
                   <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-up" />
@@ -117,15 +118,25 @@ export default function RegisterPage() {
               <label className="mb-1.5 block text-xs font-medium text-ink-muted">
                 Şifre (en az 6 karakter)
               </label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="En az 6 karakter"
-                className="fw-input"
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="En az 6 karakter"
+                  className="fw-input pr-9"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-faint hover:text-ink"
+                  aria-label={showPassword ? "Şifreyi gizle" : "Şifreyi göster"}
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
 
             {error ? (
