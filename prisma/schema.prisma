@@ -1,0 +1,128 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions       Session[]
+  portfolioItems PortfolioItem[]
+  transactions   PortfolioTransaction[]
+  savingsGoals   SavingsGoal[]
+  priceAlerts    PriceAlert[]
+  chartDrawings  ChartDrawing[]
+  watchlist      WatchlistItem[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model WatchlistItem {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  symbol    String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, symbol])
+  @@index([userId])
+}
+
+model PortfolioItem {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  symbol      String
+  name        String
+  category    String   // METAL | CRYPTO | BIST | US_STOCK
+  quantity    Float
+  avgCost     Float    // Cost per unit in costCurrency
+  costCurrency String  @default("TRY") // TRY | USD
+  note        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+  @@index([userId, symbol])
+}
+
+model PortfolioTransaction {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  symbol      String
+  name        String
+  category    String
+  side        String   // BUY | SELL
+  quantity    Float
+  unitPrice   Float
+  currency    String   @default("TRY")
+  note        String?
+  executedAt  DateTime @default(now())
+
+  @@index([userId])
+}
+
+model SavingsGoal {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title        String
+  targetSymbol String   @default("TRY") // e.g., GRAMALTIN, BTCUSDT, TRY, USD
+  targetAmount Float
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model PriceAlert {
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  symbol         String
+  assetName      String
+  condition      String    // ABOVE | BELOW
+  targetPrice    Float
+  currency       String    @default("TRY") // TRY | USD
+  note           String?
+  status         String    @default("ACTIVE") // ACTIVE | TRIGGERED | DISMISSED
+  triggeredPrice Float?
+  triggeredAt    DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([userId, status])
+}
+
+model ChartDrawing {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  symbol    String
+  timeframe String   @default("1D")
+  tool      String   // TRENDLINE | HORIZONTAL | RAY | RECTANGLE | FIB | TEXT
+  points    String   // JSON string: Array<{ time: number; price: number }>
+  color     String   @default("#f1c85b")
+  label     String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, symbol])
+}
