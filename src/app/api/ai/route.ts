@@ -45,8 +45,9 @@ export async function POST(req: NextRequest) {
     });
 
     if (!res.ok) {
+      const errText = await res.text().catch(() => "");
       return NextResponse.json(
-        { error: "Groq API yanıt vermedi." },
+        { error: errText || "Groq API yanıt vermedi." },
         { status: res.status }
       );
     }
