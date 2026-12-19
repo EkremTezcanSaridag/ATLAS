@@ -193,7 +193,7 @@ export default function SettingsPage() {
               <div className="rounded-md border border-line bg-subtle p-3">
                 <p className="font-mono text-[10px] text-ink-faint">ÇALIŞMA ORTAMI</p>
                 <p className="mt-1 font-mono text-xs font-bold text-ink">
-                  Node {status.runtime.nodeVersion}
+                  {status.runtime.nodeVersion}
                 </p>
               </div>
             </div>
@@ -202,11 +202,18 @@ export default function SettingsPage() {
           )}
         </section>
 
-        {/* SQLite DB Table Counts */}
+        {/* Supabase PostgreSQL Table Counts */}
         <section className="fw-card p-4 lg:col-span-5">
-          <div className="flex items-center gap-2 border-b border-line pb-2.5">
-            <Database className="h-4 w-4 text-accent" />
-            <h2 className="text-sm font-bold text-ink">SQLite + Prisma Kayıt Özeti</h2>
+          <div className="flex items-center justify-between gap-2 border-b border-line pb-2.5">
+            <div className="flex items-center gap-2">
+              <Database className="h-4 w-4 text-accent" />
+              <div>
+                <h2 className="text-sm font-bold text-ink">Supabase PostgreSQL Kayıt Özeti</h2>
+                {status ? (
+                  <p className="font-mono text-[10px] text-up">{status.runtime.database}</p>
+                ) : null}
+              </div>
+            </div>
           </div>
 
           {status ? (

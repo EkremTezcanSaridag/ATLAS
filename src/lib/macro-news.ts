@@ -69,7 +69,7 @@ function stripCdataAndTags(raw: string): string {
 
 function classifyCategory(text: string): NewsCategory {
   const lower = text.toLowerCase();
-  if (/altın|altin|gümüş|gumus|\bons\b|\bgold\b|\bsilver\b|emtia|kuyumcu|maden|petrol|brent/.test(lower)) {
+  if (/(?:gram|ons|çeyrek|spot|cumhuriyet)?\s*altın(?:\s+(?:fiyat|ons|gram|rekor|piyasa|yatırım|rezerv|yüksel|düş|ralli|talep)|da\s+(?:tarihi|rekor|yüksel|düş|fiyat))|gümüş|gumus|\bons\b|\bgold\b|\bsilver\b|emtia|kuyumcu|maden|petrol|brent/.test(lower)) {
     return "ALTIN";
   }
   if (/bitcoin|\bbtc\b|\beth\b|ethereum|kripto|crypto|solana|blockchain|binance|altcoin|dogecoin|ripple|\bxrp\b/.test(lower)) {
@@ -465,12 +465,15 @@ export async function getMacroOverview(): Promise<MacroOverviewResponse> {
       ),
     ]);
     const seenTitles = new Set<string>();
+    const nonFinanceUrl =
+      /\/(spor|magazin|yasam|kultur|sanat|gundem|egitim|saglik|seyahat|otomobil|sektorler\/otomotiv|yemek|astroloji|teknoloji-hayat)\//i;
     const nonFinanceNoise =
-      /aktüel|katalog|a101|a-101|\bbim\b|bim'de|şok market|migros|indirim|fırsat ürün|kampanya ürün|deprem|süper lig|galatasaray|fenerbahçe|beşiktaş|trabzonspor|\bmaç\b|transfer|cinayet|trafik kazası|hava durumu|kar yağışı|sağanak|magazin|dizi|burç|astroloji|imsakiye|ehliyet|ösym|\byks\b|\bkpss\b|okullar tatil/i;
+      /aktüel|katalog|a101|a-101|\bbim\b|bim'de|şok market|migros|indirim|fırsat ürün|kampanya ürün|deprem|süper lig|milli takım|kaptan|hayatını kaybetti|vefat|galatasaray|fenerbahçe|beşiktaş|trabzonspor|\bmaç\b|transfer|cinayet|trafik kazası|hava durumu|kar yağışı|sağanak|magazin|dizi|burç|astroloji|imsakiye|ehliyet|ösym|\byks\b|\bkpss\b|okullar tatil|güvenlik testi|özcan deniz/i;
     const financeWhitelist =
-      /borsa|\bbist\b|hisse|altın|altin|gümüş|gumus|\bons\b|dolar|euro|\bkur\b|tcmb|\bfed\b|\becb\b|faiz|enflasyon|tüfe|üfe|bitcoin|\bbtc\b|\beth\b|ethereum|kripto|crypto|solana|petrol|brent|emtia|ekonomi|piyasa|yatırım|tefas|\betf\b|bilanço|temettü|halka arz|endeks|nasdaq|s&p|wall street|tahvil|\bcds\b|merkez bankası|ihracat|ithalat|cari|gsyh|\bgdp\b|istihdam|resesyon|banka|mevduat|kredi|gold|silver|stock|market|inflation|rate|treasury|yield|\boil\b|earnings|nvidia|apple|tesla|microsoft|thyao|asels|garan|tüpraş|döviz|parite|kuyum|gram altın|çeyrek/i;
+      /borsa|\bbist\b|hisse|gram altın|ons altın|çeyrek altın|altın fiyat|altında|gümüş|gumus|\bons\b|dolar|euro|\bkur\b|tcmb|\bfed\b|\becb\b|faiz|enflasyon|tüfe|üfe|bitcoin|\bbtc\b|\beth\b|ethereum|kripto|crypto|solana|petrol|brent|emtia|ekonomi|piyasa|yatırım|tefas|\betf\b|bilanço|temettü|halka arz|endeks|nasdaq|s&p|wall street|tahvil|\bcds\b|merkez bankası|ihracat|ithalat|cari|gsyh|\bgdp\b|istihdam|resesyon|banka|mevduat|kredi|gold|silver|stock|market|inflation|rate|treasury|yield|\boil\b|earnings|nvidia|apple|tesla|microsoft|thyao|asels|garan|tüpraş|döviz|parite|kuyum/i;
     const liveItems: NewsItem[] = [];
     for (const item of feeds.flat()) {
+      if (nonFinanceUrl.test(item.url)) continue;
       const text = `${item.title} ${item.summary}`;
       if (nonFinanceNoise.test(text)) continue;
       if (!financeWhitelist.test(text)) continue;
