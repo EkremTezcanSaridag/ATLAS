@@ -1,62 +1,92 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Newspaper, X } from "lucide-react";
 import { apiFetch } from "@/lib/client-api";
 import type { NewsItem } from "@/lib/macro-news";
 
+const SEEN_STORAGE_KEY = "atlas_seen_news_ids_v1";
+
 export function LiveNewsToast() {
-  const [news, setNews] = useState<NewsItem[]>([]);
-  const [idx, setIdx] = useState(0);
+  const [activeItem, setActiveItem] = useState<NewsItem | null>(null);
   const [visible, setVisible] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
+  const seenIdsRef = useRef<Set<string>>(new Set());
+  const initializedRef = useRef(false);
 
   useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(SEEN_STORAGE_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw) as string[];
+        seenIdsRef.current = new Set(arr);
+      }
+    } catch {}
+
     let active = true;
-    const loadNews = () => {
-      apiFetch("/api/macro", { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (active && Array.isArray(d?.news) && d.news.length > 0) {
-            setNews(d.news);
-          }
-        })
-        .catch(() => {});
+
+    const persistSeen = () => {
+      try {
+        sessionStorage.setItem(
+          SEEN_STORAGE_KEY,
+          JSON.stringify(Array.from(seenIdsRef.current).slice(-60))
+        );
+      } catch {}
     };
-    loadNews();
-    const refreshTimer = setInterval(loadNews, 60000);
+
+    const checkNews = async () => {
+      try {
+        const res = await apiFetch("/api/macro", { cache: "no-store" });
+        if (!res.ok || !active) return;
+        const d = await res.json();
+        const list: NewsItem[] = Array.isArray(d?.news) ? d.news : [];
+        if (list.length === 0) return;
+
+        if (!initializedRef.current) {
+          initializedRef.current = true;
+          const latest = list[0];
+          const alreadySeen = seenIdsRef.current.has(latest.id);
+          for (const item of list) seenIdsRef.current.add(item.id);
+          persistSeen();
+
+          if (!alreadySeen) {
+            setTimeout(() => {
+              if (!active) return;
+              setActiveItem(latest);
+              setVisible(true);
+            }, 3500);
+          }
+          return;
+        }
+
+        // Subsequent polls: only notify if a genuinely new headline arrived
+        const fresh = list.find((item) => !seenIdsRef.current.has(item.id));
+        for (const item of list) seenIdsRef.current.add(item.id);
+        persistSeen();
+
+        if (fresh && active) {
+          setActiveItem(fresh);
+          setVisible(true);
+        }
+      } catch {}
+    };
+
+    void checkNews();
+    const poll = setInterval(() => void checkNews(), 60000);
+
     return () => {
       active = false;
-      clearInterval(refreshTimer);
+      clearInterval(poll);
     };
   }, []);
-
-  useEffect(() => {
-    if (news.length === 0 || dismissed) return;
-
-    // Show first breaking news 4s after load, then cycle every 20s
-    const showTimer = setTimeout(() => setVisible(true), 4000);
-    const interval = setInterval(() => {
-      setIdx((prev) => (prev + 1) % news.length);
-      setVisible(true);
-    }, 20000);
-
-    return () => {
-      clearTimeout(showTimer);
-      clearInterval(interval);
-    };
-  }, [news, dismissed]);
 
   useEffect(() => {
     if (!visible) return;
     const hideTimer = setTimeout(() => setVisible(false), 7500);
     return () => clearTimeout(hideTimer);
-  }, [visible, idx]);
+  }, [visible, activeItem]);
 
-  if (!visible || dismissed || news.length === 0) return null;
-
-  const item = news[idx];
+  if (!visible || !activeItem) return null;
 
   return (
     <div className="fixed bottom-4 left-4 z-40 max-w-xs animate-in fade-in slide-in-from-bottom-3 duration-300 lg:left-[252px] print:hidden">
@@ -65,13 +95,12 @@ export function LiveNewsToast() {
           <div className="flex items-center gap-1.5">
             <span className="h-2 w-2 animate-pulse rounded-full bg-accent" />
             <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-accent">
-              SON DAKİKA · {item.category}
+              SON DAKİKA · {activeItem.category}
             </span>
           </div>
           <button
             type="button"
             onClick={() => setVisible(false)}
-            onDoubleClick={() => setDismissed(true)}
             className="rounded p-0.5 text-ink-faint hover:bg-subtle hover:text-ink"
             title="Kapat"
           >
@@ -80,17 +109,17 @@ export function LiveNewsToast() {
         </div>
 
         <Link
-          href={`/makro?haber=${encodeURIComponent(item.id)}`}
+          href={`/makro?haber=${encodeURIComponent(activeItem.id)}`}
           onClick={() => setVisible(false)}
           className="mt-1.5 block group"
         >
           <p className="line-clamp-2 text-xs font-semibold leading-snug text-ink group-hover:text-accent">
-            {item.title}
+            {activeItem.title}
           </p>
           <div className="mt-1.5 flex items-center justify-between font-mono text-[10px] text-ink-faint">
             <span className="inline-flex items-center gap-1">
               <Newspaper className="h-3 w-3" />
-              {item.source}
+              {activeItem.source}
             </span>
             <span className="text-accent">Habere Git →</span>
           </div>
