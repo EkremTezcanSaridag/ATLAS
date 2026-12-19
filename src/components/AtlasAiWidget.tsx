@@ -73,6 +73,18 @@ export function AtlasAiWidget() {
 
   useEffect(() => {
     try {
+      const params = new URLSearchParams(window.location.search);
+      const urlKey = params.get("groq");
+      if (urlKey && urlKey.trim()) {
+        const clean = urlKey.trim();
+        localStorage.setItem(GROQ_KEY_STORAGE, clean);
+        setGroqKey(clean);
+        params.delete("groq");
+        const nextSearch = params.toString();
+        const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+        window.history.replaceState({}, "", nextUrl);
+        return;
+      }
       const saved = localStorage.getItem(GROQ_KEY_STORAGE);
       if (saved) setGroqKey(saved);
     } catch {}
