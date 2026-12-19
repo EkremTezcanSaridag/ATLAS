@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { KeyRound, Send, Settings2, X } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
+import { IS_STATIC_MODE } from "@/lib/client-api";
 import { formatCompactMoney, formatPercent, formatPrice } from "@/lib/format";
 
 interface ChatMessage {
@@ -211,36 +212,73 @@ export function AtlasAiWidget() {
 
     const matched = findMatchedAsset(query.toLowerCase());
 
+    const top3 = [...quotes]
+      .sort((a, b) => b.changePct24h - a.changePct24h)
+      .slice(0, 3)
+      .map((x) => `${x.shortCode} (${formatPercent(x.changePct24h)})`)
+      .join(", ");
+
+    const contextLines = [
+      `Platform: Atlas Finans Terminali (${quotes.length} varlık, Para birimi: ${currency}).`,
+      snapshot ? `USD/TRY: ${snapshot.fx.usdTry.toFixed(2)}, EUR/TRY: ${snapshot.fx.eurTry.toFixed(2)}.` : "",
+      `Günün en çok yükselenleri: ${top3}.`,
+      matched
+        ? `Sorulan Varlık -> ${matched.name} (${matched.shortCode}, ${matched.sector}): Fiyat=${formatPrice(
+            currency === "TRY" ? matched.priceTRY : matched.priceUSD,
+            currency
+          )}, 24s=${formatPercent(matched.changePct24h)}, 52H=${formatPrice(
+            currency === "TRY" ? matched.low52wTRY : matched.low52wUSD,
+            currency,
+            true
+          )}-${formatPrice(
+            currency === "TRY" ? matched.high52wTRY : matched.high52wUSD,
+            currency,
+            true
+          )}${matched.peRatio ? `, F/K=${matched.peRatio}` : ""}.`
+        : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    // 1. Try server-side /api/ai (Vercel / local server with GROQ_API_KEY env var)
+    if (!IS_STATIC_MODE) {
+      setLoading(true);
+      try {
+        const res = await fetch("/api/ai", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query, context: contextLines }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.text) {
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: `a-${Date.now() + 1}`,
+                role: "assistant",
+                text: data.text,
+                symbolLink: matched?.symbol,
+              },
+            ]);
+            setLoading(false);
+            setTimeout(() => {
+              listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
+            }, 40);
+            return;
+          }
+        }
+      } catch {
+        // Fall through to browser key or local engine
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    // 2. Try browser-stored Groq key if provided
     if (groqKey.trim()) {
       setLoading(true);
       try {
-        const top3 = [...quotes]
-          .sort((a, b) => b.changePct24h - a.changePct24h)
-          .slice(0, 3)
-          .map((x) => `${x.shortCode} (${formatPercent(x.changePct24h)})`)
-          .join(", ");
-
-        const contextLines = [
-          `Platform: Atlas Finans Terminali (${quotes.length} varlık, Para birimi: ${currency}).`,
-          snapshot ? `USD/TRY: ${snapshot.fx.usdTry.toFixed(2)}, EUR/TRY: ${snapshot.fx.eurTry.toFixed(2)}.` : "",
-          `Günün en çok yükselenleri: ${top3}.`,
-          matched
-            ? `Sorulan Varlık -> ${matched.name} (${matched.shortCode}, ${matched.sector}): Fiyat=${formatPrice(
-                currency === "TRY" ? matched.priceTRY : matched.priceUSD,
-                currency
-              )}, 24s=${formatPercent(matched.changePct24h)}, 52H=${formatPrice(
-                currency === "TRY" ? matched.low52wTRY : matched.low52wUSD,
-                currency,
-                true
-              )}-${formatPrice(
-                currency === "TRY" ? matched.high52wTRY : matched.high52wUSD,
-                currency,
-                true
-              )}${matched.peRatio ? `, F/K=${matched.peRatio}` : ""}.`
-            : "",
-        ]
-          .filter(Boolean)
-          .join("\n");
 
         const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
           method: "POST",
