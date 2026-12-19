@@ -406,7 +406,7 @@ export function AtlasAiWidget() {
   return (
     <div className="fixed bottom-4 right-4 z-40 print:hidden">
       {open ? (
-        <div className="flex h-[480px] w-[345px] flex-col overflow-hidden rounded-xl border border-line-strong bg-panel shadow-2xl sm:w-[380px]">
+        <div className="flex h-[540px] w-[380px] flex-col overflow-hidden rounded-xl border border-line-strong bg-panel shadow-2xl sm:w-[430px]">
           <div className="flex items-center justify-between border-b border-line bg-subtle px-3.5 py-2.5">
             <div className="flex items-center gap-2.5">
               <AtlasMascot size={36} mood={loading ? "thinking" : messages.length > 1 ? "happy" : "idle"} />
@@ -529,12 +529,12 @@ export function AtlasAiWidget() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="group flex items-center gap-2.5 rounded-full border border-accent/60 bg-panel py-1.5 pl-2 pr-4 text-xs font-bold text-ink shadow-xl transition hover:scale-105 hover:border-accent"
+          className="group flex items-center gap-3 rounded-full border border-accent/60 bg-panel py-2 pl-2.5 pr-5 text-xs font-bold text-ink shadow-xl transition hover:scale-105 hover:border-accent"
         >
-          <AtlasMascot size={38} mood={loading ? "thinking" : "idle"} />
+          <AtlasMascot size={44} mood={loading ? "thinking" : "idle"} />
           <div className="text-left leading-tight">
-            <span className="block text-[11px] font-bold text-ink">Atlas AI</span>
-            <span className="block font-mono text-[9px] text-accent">Sor & Analiz Et</span>
+            <span className="block text-xs font-bold text-ink">Atlas AI</span>
+            <span className="block font-mono text-[10px] text-accent">Sor & Analiz Et</span>
           </div>
         </button>
       )}
