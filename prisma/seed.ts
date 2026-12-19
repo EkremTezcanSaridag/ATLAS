@@ -223,7 +223,7 @@ async function main() {
         timeframe: "1D",
         tool: "HORIZONTAL",
         points: JSON.stringify([{ time: nowSec - 86400 * 10, price: 5850 }]),
-        color: "#22d3ee",
+        color: "#f06820",
         label: "Güçlü Destek Bölgesi",
       },
     });

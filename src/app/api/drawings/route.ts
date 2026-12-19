@@ -43,7 +43,7 @@ const drawingSchema = z.object({
     )
     .min(1)
     .max(4),
-  color: z.string().default("#22d3ee"),
+  color: z.string().default("#f06820"),
   label: z.string().max(100).optional().nullable(),
 });
 

@@ -47,6 +47,9 @@ interface AppContextValue {
   logout: () => Promise<void>;
   loginAsDemo: () => Promise<boolean>;
 
+  theme: "dark" | "light";
+  toggleTheme: () => void;
+
   currency: "TRY" | "USD";
   setCurrency: (c: "TRY" | "USD") => void;
 
@@ -101,6 +104,7 @@ export function AppProvider({
   children: React.ReactNode;
 }) {
   const [user, setUser] = useState<ClientUser | null>(initialUser);
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [currency, setCurrency] = useState<"TRY" | "USD">("TRY");
   const [snapshot, setSnapshot] = useState<MarketSnapshot | null>(null);
   const [isLoadingMarkets, setIsLoadingMarkets] = useState(true);
@@ -115,6 +119,28 @@ export function AppProvider({
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const triggeringIdsRef = useRef<Set<string>>(new Set());
+
+  // Sync theme preference with localStorage and <html> class
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("finwick_theme");
+      if (saved === "light" || saved === "dark") {
+        setTheme(saved);
+        document.documentElement.classList.toggle("light", saved === "light");
+      }
+    } catch {}
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next = prev === "dark" ? "light" : "dark";
+      document.documentElement.classList.toggle("light", next === "light");
+      try {
+        localStorage.setItem("finwick_theme", next);
+      } catch {}
+      return next;
+    });
+  }, []);
 
   const pushToast = useCallback((toast: Omit<ToastItem, "id">) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -135,9 +161,7 @@ export function AppProvider({
         const data = await res.json();
         setUser(data.user ?? null);
       }
-    } catch {
-      // ignore
-    }
+    } catch {}
   }, []);
 
   const refreshWatchlist = useCallback(async () => {
@@ -151,9 +175,7 @@ export function AppProvider({
         const data = await res.json();
         setWatchlist(Array.isArray(data.symbols) ? data.symbols : []);
       }
-    } catch {
-      // ignore
-    }
+    } catch {}
   }, [user]);
 
   const refreshAlerts = useCallback(async () => {
@@ -167,9 +189,7 @@ export function AppProvider({
         const data = await res.json();
         setAlerts(Array.isArray(data.alerts) ? data.alerts : []);
       }
-    } catch {
-      // ignore
-    }
+    } catch {}
   }, [user]);
 
   const refreshMarkets = useCallback(async (force = false) => {
@@ -182,7 +202,7 @@ export function AppProvider({
         setSnapshot(data);
       }
     } catch {
-      // ignore
+      // ignore transient errors
     } finally {
       setIsLoadingMarkets(false);
     }
@@ -248,7 +268,7 @@ export function AppProvider({
               const directionLabel = alert.condition === "ABOVE" ? "üzerine çıktı" : "altına düştü";
               const msg = `${alert.assetName} hedef seviye ${formatPrice(alert.targetPrice, alert.currency)} ${directionLabel} (Güncel: ${formatPrice(currentPrice, alert.currency)}).`;
               pushToast({
-                title: `Fiyat Alarmı Tetiklendi • ${quote.shortCode}`,
+                title: `Fiyat Alarmı Tetiklendi · ${quote.shortCode}`,
                 message: msg,
                 variant: "brand",
               });
@@ -276,8 +296,8 @@ export function AppProvider({
           prev.includes(symbol) ? prev.filter((s) => s !== symbol) : [...prev, symbol]
         );
         pushToast({
-          title: "Yerel Favori Güncellendi",
-          message: "Favorilerinizi hesabınızda kalıcı tutmak için giriş yapabilirsiniz.",
+          title: "İzleme Listesi Güncellendi",
+          message: "Değişiklikleri hesabınızda saklamak için giriş yapabilirsiniz.",
           variant: "info",
         });
         return;
@@ -308,7 +328,7 @@ export function AppProvider({
     setAlerts([]);
     pushToast({
       title: "Çıkış Yapıldı",
-      message: "Oturumunuz güvenli şekilde sonlandırıldı.",
+      message: "Oturumunuz sonlandırıldı.",
       variant: "info",
     });
   }, [pushToast]);
@@ -320,8 +340,8 @@ export function AppProvider({
       const data = await res.json();
       setUser(data.user);
       pushToast({
-        title: "Demo Hesabı Aktif",
-        message: "Örnek portföy, alarmlar ve kayıtlı grafik çizimleri yüklendi.",
+        title: "Demo Hesabı Açıldı",
+        message: "Örnek portföy, alarmlar ve grafik çizimleri yüklendi.",
         variant: "success",
       });
       return true;
@@ -345,6 +365,8 @@ export function AppProvider({
     refreshUser,
     logout,
     loginAsDemo,
+    theme,
+    toggleTheme,
     currency,
     setCurrency,
     snapshot,
@@ -367,46 +389,46 @@ export function AppProvider({
     <AppContext.Provider value={value}>
       {children}
 
-      {/* Global Toast Stack */}
-      <div className="pointer-events-none fixed bottom-5 right-5 z-50 flex w-full max-w-sm flex-col gap-2.5 px-3 sm:px-0">
+      {/* Crisp Toast Stack */}
+      <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-full max-w-sm flex-col gap-2 px-3 sm:px-0">
         {toasts.map((toast) => {
           const border =
             toast.variant === "brand"
-              ? "border-brand-400/80 bg-carbon-900/95 shadow-brand"
+              ? "border-accent"
               : toast.variant === "success"
-                ? "border-emerald-500/70 bg-carbon-900/95"
+                ? "border-up"
                 : toast.variant === "error"
-                  ? "border-rose-500/70 bg-carbon-900/95"
-                  : "border-carbon-600 bg-carbon-900/95";
+                  ? "border-down"
+                  : "border-line-strong";
 
           const titleColor =
             toast.variant === "brand"
-              ? "text-brand-300"
+              ? "text-accent"
               : toast.variant === "success"
-                ? "text-emerald-400"
+                ? "text-up"
                 : toast.variant === "error"
-                  ? "text-rose-400"
-                  : "text-sky-300";
+                  ? "text-down"
+                  : "text-ink";
 
           return (
             <div
               key={toast.id}
-              className={`pointer-events-auto rounded-lg border p-3.5 backdrop-blur-md transition ${border}`}
+              className={`pointer-events-auto rounded-lg border-l-4 border border-line bg-panel p-3.5 shadow-lg ${border}`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className={`text-xs font-bold uppercase tracking-wide ${titleColor}`}>
+                  <p className={`text-xs font-bold tracking-tight ${titleColor}`}>
                     {toast.title}
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-zinc-200">
+                  <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">
                     {toast.message}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => dismissToast(toast.id)}
-                  className="rounded px-1.5 py-0.5 text-xs text-zinc-400 hover:bg-carbon-800 hover:text-white"
-                  aria-label="Bildirimi kapat"
+                  className="rounded px-1 text-xs text-ink-faint hover:text-ink"
+                  aria-label="Kapat"
                 >
                   ✕
                 </button>

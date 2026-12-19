@@ -12,8 +12,8 @@ interface SparklineProps {
 export function Sparkline({
   data,
   positive,
-  width = 96,
-  height = 30,
+  width = 88,
+  height = 24,
 }: SparklineProps) {
   if (!data || data.length < 2) {
     return <div style={{ width, height }} />;
@@ -34,8 +34,7 @@ export function Sparkline({
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
 
-  const stroke = positive ? "#00c087" : "#f6465d";
-  const areaPoints = `${pad},${height - pad} ${points.join(" ")} ${width - pad},${height - pad}`;
+  const stroke = positive ? "var(--color-up)" : "var(--color-down)";
 
   return (
     <svg
@@ -45,14 +44,10 @@ export function Sparkline({
       className="overflow-visible"
       aria-hidden="true"
     >
-      <polygon
-        points={areaPoints}
-        fill={positive ? "rgba(0,192,135,0.14)" : "rgba(246,70,93,0.14)"}
-      />
       <polyline
         fill="none"
         stroke={stroke}
-        strokeWidth="1.7"
+        strokeWidth="1.5"
         strokeLinecap="round"
         strokeLinejoin="round"
         points={points.join(" ")}

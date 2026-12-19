@@ -5,11 +5,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Bell,
-  BellRing,
   CheckCircle2,
   Lock,
   RotateCcw,
-  Terminal,
   Trash2,
   Volume2,
   VolumeX,
@@ -117,16 +115,13 @@ function AlertsContent() {
     const res = await fetch(`/api/alerts/${alertId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        status: "TRIGGERED",
-        triggeredPrice: target,
-      }),
+      body: JSON.stringify({ status: "TRIGGERED", triggeredPrice: target }),
     });
     if (res.ok) {
       await refreshAlerts();
-      const msg = `${sym} hedef fiyatı (${formatPrice(target, cur)}) test simülasyonuyla tetiklendi!`;
+      const msg = `${sym} hedef fiyatı (${formatPrice(target, cur)}) test simülasyonuyla tetiklendi.`;
       pushToast({
-        title: `Fiyat Alarmı Tetiklendi • ${sym}`,
+        title: `Fiyat Alarmı Tetiklendi · ${sym}`,
         message: msg,
         variant: "brand",
       });
@@ -160,8 +155,8 @@ function AlertsContent() {
     setNotifPerm(perm);
     if (perm === "granted") {
       pushToast({
-        title: "Masaüstü Bildirimleri Açık",
-        message: "Alarmlar tetiklendiğinde tarayıcı bildirimi de alacaksınız.",
+        title: "Tarayıcı Bildirimleri Açık",
+        message: "Alarmlar tetiklendiğinde masaüstü bildirimi alacaksınız.",
         variant: "success",
       });
     }
@@ -169,17 +164,14 @@ function AlertsContent() {
 
   if (!user) {
     return (
-      <div className="mx-auto max-w-xl py-12">
-        <div className="fw-card p-8 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl border border-brand-400/40 bg-brand-600/15 shadow-brand">
-            <Lock className="h-7 w-7 text-brand-400" />
-          </div>
-          <h1 className="mt-4 text-2xl font-bold text-white">Canlı Fiyat Alarmları</h1>
-          <p className="mt-2 text-sm text-zinc-400">
-            Altın, kripto ve hisse senetleri için hedef fiyat alarmları oluşturmak ve canlı
-            tetiklenmesini izlemek için giriş yapın.
+      <div className="mx-auto max-w-lg py-10">
+        <div className="fw-card p-7 text-center">
+          <Lock className="mx-auto h-7 w-7 text-accent" />
+          <h1 className="mt-3 text-xl font-bold text-ink">Fiyat Alarmları</h1>
+          <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+            Hedef fiyat alarmları oluşturmak ve canlı tetiklenmesini takip etmek için giriş yapın.
           </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
             <button
               type="button"
               onClick={async () => {
@@ -188,8 +180,7 @@ function AlertsContent() {
               }}
               className="fw-btn-primary"
             >
-              <Terminal className="h-4 w-4" />
-              <span>Demo Hesabıyla Dene</span>
+              Demo Hesabıyla Dene
             </button>
             <Link href="/giris" className="fw-btn-ghost">
               Giriş Yap
@@ -204,16 +195,12 @@ function AlertsContent() {
   const triggeredAlerts = alerts.filter((a) => a.status !== "ACTIVE");
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <div className="flex items-center gap-2">
-            <BellRing className="h-5 w-5 text-brand-400" />
-            <h1 className="text-2xl font-bold text-white">Fiyat Alarmları</h1>
-          </div>
-          <p className="mt-1 text-xs text-zinc-400">
-            Canlı fiyat motoru her güncellemede aktif alarmlarınızı kontrol eder ve eşik geçildiğinde
-            anlık bildirim + sesli uyarı üretir.
+          <h1 className="text-lg font-bold text-ink">Fiyat Alarmları</h1>
+          <p className="text-xs text-ink-muted">
+            Hedef eşik geçildiğinde uygulama içi bildirim, ses ve masaüstü uyarısı üretilir.
           </p>
         </div>
 
@@ -221,41 +208,44 @@ function AlertsContent() {
           <button
             type="button"
             onClick={() => setSoundEnabled(!soundEnabled)}
-            className="fw-btn-ghost text-xs"
+            className="fw-btn-ghost py-1.5 text-xs"
           >
             {soundEnabled ? (
-              <Volume2 className="h-4 w-4 text-[#00c087]" />
+              <Volume2 className="h-3.5 w-3.5 text-up" />
             ) : (
-              <VolumeX className="h-4 w-4 text-zinc-500" />
+              <VolumeX className="h-3.5 w-3.5 text-ink-faint" />
             )}
-            <span>Sesli Uyarı: {soundEnabled ? "Açık" : "Kapalı"}</span>
+            <span>Ses: {soundEnabled ? "Açık" : "Kapalı"}</span>
           </button>
 
           {notifPerm !== "granted" ? (
             <button
               type="button"
               onClick={() => void requestDesktopNotifications()}
-              className="fw-btn-ghost text-xs"
+              className="fw-btn-ghost py-1.5 text-xs"
             >
-              <Bell className="h-4 w-4 text-brand-400" />
-              <span>Tarayıcı Bildirimine İzin Ver</span>
+              <Bell className="h-3.5 w-3.5 text-accent" />
+              <span>Masaüstü Bildirimi</span>
             </button>
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#00c087]/40 bg-[#00c087]/10 px-3 py-2 text-xs font-semibold text-[#00c087]">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-up-soft px-2.5 py-1.5 text-xs font-semibold text-up">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              Bildirimler Aktif
+              Bildirimler Açık
             </span>
           )}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <form onSubmit={handleCreateAlert} className="fw-card h-fit p-5 xl:col-span-4">
-          <h2 className="text-sm font-bold text-white">Yeni Fiyat Alarmı Kur</h2>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        {/* Create Form */}
+        <form onSubmit={handleCreateAlert} className="fw-card h-fit p-4 xl:col-span-4">
+          <h2 className="border-b border-line pb-2.5 text-sm font-bold text-ink">
+            Yeni Alarm Kur
+          </h2>
 
-          <div className="mt-4 space-y-3.5">
+          <div className="mt-3 space-y-3">
             <div>
-              <label className="mb-1 block text-xs text-zinc-400">Varlık</label>
+              <label className="mb-1 block text-xs text-ink-muted">Varlık</label>
               <select
                 value={symbol}
                 onChange={(e) => {
@@ -268,7 +258,7 @@ function AlertsContent() {
                     setTargetPrice(String(Math.round(p * 1.02 * 100) / 100));
                   }
                 }}
-                className="fw-input"
+                className="fw-input text-xs"
               >
                 {(["METAL", "CRYPTO", "BIST", "US_STOCK"] as const).map((cat) => (
                   <optgroup key={cat} label={CATEGORY_LABELS[cat]}>
@@ -281,33 +271,33 @@ function AlertsContent() {
                 ))}
               </select>
               {selectedQuote ? (
-                <p className="mt-1.5 font-mono text-[11px] text-zinc-400">
-                  Güncel Fiyat:{" "}
-                  <strong className="text-brand-300">
+                <p className="mt-1 font-mono text-[11px] text-ink-muted">
+                  Güncel:{" "}
+                  <strong className="text-ink">
                     {formatPrice(currentSelectedPrice, alertCurrency)}
                   </strong>
                 </p>
               ) : null}
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="mb-1 block text-xs text-zinc-400">Tetik Koşulu</label>
+                <label className="mb-1 block text-xs text-ink-muted">Koşul</label>
                 <select
                   value={condition}
                   onChange={(e) => setCondition(e.target.value as "ABOVE" | "BELOW")}
-                  className="fw-input"
+                  className="fw-input text-xs"
                 >
-                  <option value="ABOVE">Üzerine Çıkarsa (&ge;)</option>
-                  <option value="BELOW">Altına Düşerse (&le;)</option>
+                  <option value="ABOVE">Üzerine (&ge;)</option>
+                  <option value="BELOW">Altına (&le;)</option>
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs text-zinc-400">Para Birimi</label>
+                <label className="mb-1 block text-xs text-ink-muted">Birim</label>
                 <select
                   value={alertCurrency}
                   onChange={(e) => setAlertCurrency(e.target.value as "TRY" | "USD")}
-                  className="fw-input"
+                  className="fw-input text-xs"
                 >
                   <option value="TRY">₺ TRY</option>
                   <option value="USD">$ USD</option>
@@ -316,7 +306,7 @@ function AlertsContent() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs text-zinc-400">
+              <label className="mb-1 block text-xs text-ink-muted">
                 Hedef Fiyat ({alertCurrency})
               </label>
               <input
@@ -326,15 +316,15 @@ function AlertsContent() {
                 required
                 value={targetPrice}
                 onChange={(e) => setTargetPrice(e.target.value)}
-                className="fw-input font-mono"
+                className="fw-input font-mono text-xs"
               />
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <div className="mt-1.5 flex gap-1.5">
                 {[-5, -2, 2, 5].map((pct) => (
                   <button
                     key={pct}
                     type="button"
                     onClick={() => applyPresetOffset(pct)}
-                    className="rounded border border-carbon-700 bg-carbon-950 px-2.5 py-1 font-mono text-[11px] text-zinc-300 hover:border-brand-400 hover:text-brand-300"
+                    className="flex-1 rounded border border-line bg-subtle py-1 font-mono text-[10px] text-ink-muted hover:border-line-strong hover:text-ink"
                   >
                     {pct > 0 ? `+${pct}%` : `${pct}%`}
                   </button>
@@ -343,13 +333,13 @@ function AlertsContent() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs text-zinc-400">Not (İsteğe bağlı)</label>
+              <label className="mb-1 block text-xs text-ink-muted">Not</label>
               <input
                 type="text"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Örn. Destek kırılımı / kâr al"
-                className="fw-input"
+                placeholder="Örn. Destek kırılımı"
+                className="fw-input text-xs"
               />
             </div>
 
@@ -359,19 +349,20 @@ function AlertsContent() {
           </div>
         </form>
 
-        <div className="space-y-5 xl:col-span-8">
-          <div className="fw-card p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-white">
+        {/* Active + Triggered Lists */}
+        <div className="space-y-4 xl:col-span-8">
+          <div className="fw-card p-4">
+            <div className="flex items-center justify-between border-b border-line pb-2.5">
+              <h2 className="text-sm font-bold text-ink">
                 Aktif Alarmlar ({activeAlerts.length})
               </h2>
-              <span className="font-mono text-[11px] text-[#00c087]">● CANLI İZLENİYOR</span>
+              <span className="font-mono text-[10px] font-semibold text-up">● İZLENİYOR</span>
             </div>
 
-            <div className="mt-4 space-y-2.5">
+            <div className="mt-3 divide-y divide-line">
               {activeAlerts.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-carbon-700 py-8 text-center text-xs text-zinc-500">
-                  Aktif fiyat alarmınız yok. Soldaki formdan yeni bir alarm kurabilirsiniz.
+                <p className="py-8 text-center text-xs text-ink-faint">
+                  Aktif alarm yok. Soldaki formdan yeni alarm kurabilirsiniz.
                 </p>
               ) : (
                 activeAlerts.map((a) => {
@@ -382,60 +373,59 @@ function AlertsContent() {
                   return (
                     <div
                       key={a.id}
-                      className="flex flex-col justify-between gap-3 rounded-lg border border-carbon-800 bg-carbon-950 p-4 sm:flex-row sm:items-center"
+                      className="flex flex-col justify-between gap-3 py-3 sm:flex-row sm:items-center"
                     >
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-white">{a.assetName}</span>
-                          <span className="font-mono text-xs text-brand-300">{a.symbol}</span>
+                          <span className="text-sm font-bold text-ink">{a.assetName}</span>
+                          <span className="font-mono text-xs text-ink-faint">{a.symbol}</span>
                           <span
-                            className={`rounded px-2 py-0.5 font-mono text-[10px] font-bold ${
+                            className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
                               a.condition === "ABOVE"
-                                ? "bg-[#00c087]/15 text-[#00c087]"
-                                : "bg-[#f6465d]/15 text-[#f6465d]"
+                                ? "bg-up-soft text-up"
+                                : "bg-down-soft text-down"
                             }`}
                           >
-                            {a.condition === "ABOVE" ? "≥ Üzerine Çıkarsa" : "≤ Altına Düşerse"}
+                            {a.condition === "ABOVE" ? "≥ Üzerine" : "≤ Altına"}
                           </span>
                         </div>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-3 font-mono text-xs text-zinc-300">
+                        <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-xs text-ink-muted">
                           <span>
                             Hedef:{" "}
-                            <strong className="text-brand-300">
+                            <strong className="text-ink">
                               {formatPrice(a.targetPrice, a.currency)}
                             </strong>
                           </span>
                           {liveP > 0 ? (
                             <>
-                              <span className="text-zinc-600">·</span>
+                              <span>·</span>
                               <span>
-                                Güncel: {formatPrice(liveP, a.currency)} ({formatPercent(diffPct)}{" "}
-                                uzak)
+                                Güncel: {formatPrice(liveP, a.currency)} ({formatPercent(diffPct)})
                               </span>
                             </>
                           ) : null}
                         </div>
                         {a.note ? (
-                          <p className="mt-1 text-[11px] text-zinc-500">Not: {a.note}</p>
+                          <p className="mt-0.5 text-[11px] text-ink-faint">{a.note}</p>
                         ) : null}
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-2">
+                      <div className="flex shrink-0 items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() =>
                             void handleSimulateTrigger(a.id, a.symbol, a.targetPrice, a.currency)
                           }
                           className="fw-btn-ghost px-2.5 py-1.5 text-xs"
-                          title="Sunum / test için bu alarmı hemen tetikle"
+                          title="Sunum / test için tetikle"
                         >
-                          <Zap className="h-3.5 w-3.5 text-brand-400" />
+                          <Zap className="h-3.5 w-3.5 text-accent" />
                           <span>Test Et</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleDelete(a.id)}
-                          className="rounded-lg border border-carbon-700 bg-carbon-900 p-2 text-zinc-400 hover:border-[#f6465d]/60 hover:text-[#f6465d]"
+                          className="rounded-md border border-line bg-subtle p-1.5 text-ink-faint hover:border-down/60 hover:text-down"
                           title="Sil"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -448,41 +438,40 @@ function AlertsContent() {
             </div>
           </div>
 
-          <div className="fw-card p-5">
-            <h2 className="text-sm font-bold text-white">
-              Tetiklenen & Geçmiş Alarmlar ({triggeredAlerts.length})
+          <div className="fw-card p-4">
+            <h2 className="border-b border-line pb-2.5 text-sm font-bold text-ink">
+              Tetiklenen Alarmlar ({triggeredAlerts.length})
             </h2>
 
-            <div className="mt-4 space-y-2.5">
+            <div className="mt-3 divide-y divide-line">
               {triggeredAlerts.length === 0 ? (
-                <p className="text-xs text-zinc-500">Henüz tetiklenen bir alarm yok.</p>
+                <p className="py-4 text-xs text-ink-faint">Henüz tetiklenen alarm yok.</p>
               ) : (
                 triggeredAlerts.map((a) => (
                   <div
                     key={a.id}
-                    className="flex flex-col justify-between gap-2 rounded-lg border border-brand-400/40 bg-brand-500/5 p-3.5 sm:flex-row sm:items-center"
+                    className="flex flex-col justify-between gap-2 py-3 sm:flex-row sm:items-center"
                   >
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="rounded bg-brand-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-brand-300">
+                        <span className="rounded bg-accent-soft px-1.5 py-0.5 font-mono text-[10px] font-bold text-accent">
                           TETİKLENDİ
                         </span>
-                        <span className="text-xs font-bold text-white">{a.assetName}</span>
-                        <span className="font-mono text-xs text-brand-300">
+                        <span className="text-xs font-bold text-ink">{a.assetName}</span>
+                        <span className="font-mono text-xs font-semibold text-ink">
                           {formatPrice(a.triggeredPrice ?? a.targetPrice, a.currency)}
                         </span>
                       </div>
-                      <p className="mt-1 text-[11px] text-zinc-400">
+                      <p className="mt-1 text-[11px] text-ink-faint">
                         Hedef: {formatPrice(a.targetPrice, a.currency)}
                         {a.triggeredAt ? ` · ${formatRelativeTimeTR(a.triggeredAt)}` : ""}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => void handleStatusChange(a.id, "ACTIVE")}
                         className="fw-btn-ghost px-2.5 py-1.5 text-xs"
-                        title="Tekrar aktifleştir"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                         <span>Yeniden Kur</span>
@@ -490,8 +479,7 @@ function AlertsContent() {
                       <button
                         type="button"
                         onClick={() => void handleDelete(a.id)}
-                        className="rounded-lg p-1.5 text-zinc-400 hover:text-[#f6465d]"
-                        title="Sil"
+                        className="rounded p-1.5 text-ink-faint hover:text-down"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -511,7 +499,7 @@ export default function AlertsPage() {
   return (
     <Suspense
       fallback={
-        <div className="fw-card flex h-64 items-center justify-center text-xs text-zinc-400">
+        <div className="fw-card flex h-64 items-center justify-center text-xs text-ink-muted">
           Fiyat alarmları yükleniyor...
         </div>
       }

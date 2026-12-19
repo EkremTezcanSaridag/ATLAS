@@ -5,47 +5,77 @@
 :root {
   --font-inter: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-jetbrains-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Default: Warm Graphite Pro Dark (Bloomberg / Koyfin / Kraken Pro inspired) */
+  --bg-app: #0e1013;
+  --bg-panel: #15181d;
+  --bg-elevated: #1c2027;
+  --bg-subtle: #12151a;
+  --border-line: #252a33;
+  --border-strong: #343b47;
+  --text-primary: #f1f3f5;
+  --text-secondary: #98a1ae;
+  --text-faint: #67707e;
+  --accent: #f06820;
+  --accent-hover: #ff7a33;
+  --accent-soft: rgba(240, 104, 32, 0.14);
+  --color-up: #16c784;
+  --color-up-soft: rgba(22, 199, 132, 0.13);
+  --color-down: #ea3943;
+  --color-down-soft: rgba(234, 57, 67, 0.13);
+}
+
+html.light {
+  /* Porcelain Editorial Light */
+  --bg-app: #f4f5f7;
+  --bg-panel: #ffffff;
+  --bg-elevated: #f8f9fb;
+  --bg-subtle: #eef0f4;
+  --border-line: #e2e5eb;
+  --border-strong: #cbd1dc;
+  --text-primary: #111317;
+  --text-secondary: #525b68;
+  --text-faint: #7d8694;
+  --accent: #e05610;
+  --accent-hover: #c94b0b;
+  --accent-soft: rgba(224, 86, 16, 0.10);
+  --color-up: #0d9f6e;
+  --color-up-soft: rgba(13, 159, 110, 0.11);
+  --color-down: #dc2626;
+  --color-down-soft: rgba(220, 38, 38, 0.10);
 }
 
 html,
 body {
-  background-color: #090b0f;
-  color: #e5e7eb;
+  background-color: var(--bg-app);
+  color: var(--text-primary);
   font-family: var(--font-inter);
   min-height: 100%;
   overflow-x: hidden;
-}
-
-body {
-  background-image:
-    radial-gradient(ellipse 75% 40% at 50% -18%, rgba(41, 98, 255, 0.12), transparent),
-    radial-gradient(ellipse 50% 35% at 100% 0%, rgba(6, 182, 212, 0.08), transparent);
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Crisp dark terminal scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0b0e13;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #273041;
-  border-radius: 4px;
+  background: var(--border-strong);
+  border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #22d3ee;
+  background: var(--text-faint);
 }
 
-/* Marquee animation for live ticker */
 @keyframes finwick-marquee {
   0% {
     transform: translateX(0%);
@@ -58,7 +88,7 @@ body {
 .animate-marquee {
   display: flex;
   width: max-content;
-  animation: finwick-marquee 42s linear infinite;
+  animation: finwick-marquee 48s linear infinite;
 }
 
 .animate-marquee:hover {
@@ -67,22 +97,22 @@ body {
 
 @layer components {
   .fw-card {
-    @apply rounded-xl border border-carbon-700/80 bg-carbon-900/95 shadow-card;
+    @apply rounded-lg border border-line bg-panel;
   }
 
   .fw-card-hover {
-    @apply rounded-xl border border-carbon-700/80 bg-carbon-900/95 shadow-card transition-colors hover:border-brand-400/50;
+    @apply rounded-lg border border-line bg-panel transition-colors hover:border-line-strong;
   }
 
   .fw-btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-brand-600 to-brand-500 px-4 py-2 text-sm font-semibold text-white shadow-brand transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-md bg-accent px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-accent-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm;
   }
 
   .fw-btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-carbon-700 bg-carbon-850 px-3.5 py-2 text-sm font-medium text-zinc-200 transition hover:border-brand-400/50 hover:text-brand-300 disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-md border border-line bg-elevated px-3 py-2 text-xs font-medium text-ink transition hover:border-line-strong hover:bg-subtle disabled:opacity-50 sm:text-sm;
   }
 
   .fw-input {
-    @apply w-full rounded-lg border border-carbon-700 bg-carbon-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 outline-none transition focus:border-brand-400 focus:ring-1 focus:ring-brand-400/35;
+    @apply w-full rounded-md border border-line bg-subtle px-3 py-2 text-sm text-ink placeholder-ink-faint outline-none transition focus:border-accent;
   }
 }

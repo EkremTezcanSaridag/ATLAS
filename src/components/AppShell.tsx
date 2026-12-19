@@ -1,0 +1,524 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  Activity,
+  Bell,
+  Briefcase,
+  CandlestickChart,
+  LogIn,
+  LogOut,
+  Menu,
+  Moon,
+  Newspaper,
+  Search,
+  Sun,
+  X,
+} from "lucide-react";
+import { useApp } from "@/components/AppProvider";
+import { formatNumber, formatPercent, formatPrice } from "@/lib/format";
+
+const NAV_GROUPS = [
+  {
+    title: "PİYASA & ANALİZ",
+    items: [
+      { href: "/", label: "Piyasa Özeti", icon: Activity },
+      { href: "/grafik", label: "Grafik Stüdyosu", icon: CandlestickChart },
+      { href: "/makro", label: "Makro & Haberler", icon: Newspaper },
+    ],
+  },
+  {
+    title: "HESAP & TAKİP",
+    items: [
+      { href: "/portfoy", label: "Portföyüm", icon: Briefcase },
+      { href: "/alarmlar", label: "Fiyat Alarmları", icon: Bell },
+    ],
+  },
+];
+
+const TICKER_SYMBOLS = [
+  "GRAMALTIN",
+  "XAUUSD",
+  "GRAMGUMUS",
+  "BTCUSDT",
+  "ETHUSDT",
+  "SOLUSDT",
+  "THYAO.IS",
+  "ASELS.IS",
+  "NVDA",
+  "AAPL",
+];
+
+function BrandLogo() {
+  return (
+    <Link href="/" className="flex items-center gap-2.5">
+      <svg
+        width="26"
+        height="26"
+        viewBox="0 0 28 28"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className="shrink-0"
+        aria-hidden="true"
+      >
+        <rect
+          x="1"
+          y="1"
+          width="26"
+          height="26"
+          rx="6"
+          fill="var(--bg-elevated)"
+          stroke="var(--border-strong)"
+          strokeWidth="1.2"
+        />
+        <line x1="9.5" y1="5.5" x2="9.5" y2="22.5" stroke="var(--text-secondary)" strokeWidth="1.5" strokeLinecap="round" />
+        <rect x="7" y="10" width="5" height="8" rx="1" fill="var(--text-primary)" />
+        <line x1="18.5" y1="5.5" x2="18.5" y2="22.5" stroke="var(--accent)" strokeWidth="1.5" strokeLinecap="round" />
+        <rect x="16" y="8" width="5" height="9.5" rx="1" fill="var(--accent)" />
+      </svg>
+      <div className="leading-none">
+        <span className="text-[15px] font-bold tracking-tight text-ink">
+          FinWick
+        </span>
+        <span className="ml-1.5 font-mono text-[10px] font-medium text-ink-faint">
+          v1.0
+        </span>
+      </div>
+    </Link>
+  );
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const {
+    user,
+    logout,
+    loginAsDemo,
+    theme,
+    toggleTheme,
+    currency,
+    setCurrency,
+    snapshot,
+    quoteMap,
+    watchlist,
+    triggeredAlertCount,
+    activeAlertCount,
+  } = useApp();
+
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [quickSearch, setQuickSearch] = useState("");
+  const [searchFocused, setSearchFocused] = useState(false);
+
+  const searchResults = useMemo(() => {
+    const q = quickSearch.trim().toLowerCase();
+    if (!q || !snapshot) return [];
+    return snapshot.quotes
+      .filter(
+        (item) =>
+          item.symbol.toLowerCase().includes(q) ||
+          item.shortCode.toLowerCase().includes(q) ||
+          item.name.toLowerCase().includes(q)
+      )
+      .slice(0, 6);
+  }, [quickSearch, snapshot]);
+
+  const sidebarWatchQuotes = useMemo(() => {
+    return watchlist
+      .slice(0, 6)
+      .map((sym) => quoteMap.get(sym))
+      .filter((q): q is NonNullable<typeof q> => Boolean(q));
+  }, [watchlist, quoteMap]);
+
+  const tickerQuotes = useMemo(() => {
+    return TICKER_SYMBOLS.map((sym) => quoteMap.get(sym)).filter(
+      (q): q is NonNullable<typeof q> => Boolean(q)
+    );
+  }, [quoteMap]);
+
+  const sidebarContent = (
+    <div className="flex h-full flex-col bg-panel">
+      {/* Brand Header */}
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-line px-4">
+        <BrandLogo />
+        <button
+          type="button"
+          onClick={() => setMobileOpen(false)}
+          className="rounded p-1 text-ink-muted hover:text-ink lg:hidden"
+          aria-label="Menüyü kapat"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Navigation Groups */}
+      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.title}>
+            <p className="mb-1.5 px-2.5 font-mono text-[10px] font-semibold tracking-wider text-ink-faint">
+              {group.title}
+            </p>
+            <nav className="space-y-0.5">
+              {group.items.map((item) => {
+                const isActive =
+                  item.href === "/"
+                    ? pathname === "/"
+                    : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                const Icon = item.icon;
+                const badgeCount =
+                  item.href === "/alarmlar"
+                    ? triggeredAlertCount > 0
+                      ? triggeredAlertCount
+                      : activeAlertCount
+                    : 0;
+
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    className={`group flex items-center justify-between rounded-md px-2.5 py-2 text-[13px] font-medium transition ${
+                      isActive
+                        ? "bg-elevated text-ink font-semibold"
+                        : "text-ink-muted hover:bg-subtle hover:text-ink"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <span
+                        className={`h-4 w-0.5 rounded-full transition ${
+                          isActive ? "bg-accent" : "bg-transparent"
+                        }`}
+                      />
+                      <Icon
+                        className={`h-4 w-4 ${
+                          isActive ? "text-accent" : "text-ink-faint group-hover:text-ink-muted"
+                        }`}
+                      />
+                      <span>{item.label}</span>
+                    </span>
+                    {badgeCount > 0 ? (
+                      <span
+                        className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                          triggeredAlertCount > 0
+                            ? "bg-accent text-white"
+                            : "bg-subtle text-ink-muted"
+                        }`}
+                      >
+                        {badgeCount}
+                      </span>
+                    ) : null}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+        ))}
+
+        {/* Pinned Live Watchlist inside Sidebar */}
+        <div className="border-t border-line pt-4">
+          <div className="mb-2 flex items-center justify-between px-2.5">
+            <span className="font-mono text-[10px] font-semibold tracking-wider text-ink-faint">
+              İZLEME LİSTESİ
+            </span>
+            <span className="font-mono text-[10px] text-ink-faint">
+              {watchlist.length}
+            </span>
+          </div>
+          <div className="space-y-0.5">
+            {sidebarWatchQuotes.length === 0 ? (
+              <p className="px-2.5 text-[11px] text-ink-faint">Yükleniyor...</p>
+            ) : (
+              sidebarWatchQuotes.map((q) => {
+                const p = currency === "TRY" ? q.priceTRY : q.priceUSD;
+                const pos = q.changePct24h >= 0;
+                return (
+                  <Link
+                    key={q.symbol}
+                    href={`/grafik?symbol=${encodeURIComponent(q.symbol)}`}
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center justify-between rounded-md px-2.5 py-1.5 text-xs transition hover:bg-subtle"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-mono text-[11px] font-semibold text-ink">
+                        {q.shortCode}
+                      </p>
+                      <p className="truncate text-[10px] text-ink-faint">{q.name}</p>
+                    </div>
+                    <div className="text-right font-mono tabular-nums">
+                      <p className="text-[11px] font-medium text-ink">
+                        {formatPrice(p, currency, true)}
+                      </p>
+                      <p className={`text-[10px] ${pos ? "text-up" : "text-down"}`}>
+                        {formatPercent(q.changePct24h)}
+                      </p>
+                    </div>
+                  </Link>
+                );
+              })
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Controls: Theme Toggle + User Session */}
+      <div className="shrink-0 space-y-2 border-t border-line p-3">
+        <button
+          type="button"
+          onClick={toggleTheme}
+          className="flex w-full items-center justify-between rounded-md border border-line bg-subtle px-3 py-1.5 text-xs font-medium text-ink-muted transition hover:border-line-strong hover:text-ink"
+        >
+          <span className="flex items-center gap-2">
+            {theme === "dark" ? (
+              <Sun className="h-3.5 w-3.5 text-accent" />
+            ) : (
+              <Moon className="h-3.5 w-3.5 text-accent" />
+            )}
+            <span>{theme === "dark" ? "Açık Tema" : "Koyu Tema"}</span>
+          </span>
+          <span className="font-mono text-[10px] text-ink-faint">
+            {theme === "dark" ? "GÜNDÜZ" : "GECE"}
+          </span>
+        </button>
+
+        {user ? (
+          <div className="flex items-center justify-between rounded-md border border-line bg-elevated px-2.5 py-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-accent-soft font-mono text-[11px] font-bold text-accent">
+                {user.name.slice(0, 1).toUpperCase()}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-ink">{user.name}</p>
+                <p className="truncate text-[10px] text-ink-faint">{user.email}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                await logout();
+                router.refresh();
+              }}
+              className="rounded p-1 text-ink-faint hover:bg-subtle hover:text-ink"
+              title="Çıkış Yap"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-1.5">
+            <Link
+              href="/giris"
+              onClick={() => setMobileOpen(false)}
+              className="fw-btn-ghost py-1.5 text-xs"
+            >
+              <LogIn className="h-3.5 w-3.5" />
+              <span>Giriş</span>
+            </Link>
+            <button
+              type="button"
+              onClick={async () => {
+                const ok = await loginAsDemo();
+                setMobileOpen(false);
+                if (ok) router.refresh();
+              }}
+              className="fw-btn-primary py-1.5 text-xs"
+            >
+              Demo Aç
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-screen bg-app text-ink">
+      {/* Desktop Persistent Sidebar */}
+      <aside className="sticky top-0 hidden h-screen w-[236px] shrink-0 border-r border-line lg:block">
+        {sidebarContent}
+      </aside>
+
+      {/* Mobile Drawer Sidebar */}
+      {mobileOpen ? (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div
+            className="fixed inset-0 bg-black/60"
+            onClick={() => setMobileOpen(false)}
+          />
+          <aside className="relative z-10 h-full w-64 border-r border-line">
+            {sidebarContent}
+          </aside>
+        </div>
+      ) : null}
+
+      {/* Main Content Area */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Compact Top Utility Bar */}
+        <header className="sticky top-0 z-30 border-b border-line bg-panel/95 backdrop-blur-md">
+          <div className="flex h-12 items-center justify-between gap-3 px-4">
+            <div className="flex flex-1 items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                className="rounded-md border border-line p-1.5 text-ink-muted hover:text-ink lg:hidden"
+                aria-label="Menüyü aç"
+              >
+                <Menu className="h-4 w-4" />
+              </button>
+
+              {/* Quick Symbol Jump Search */}
+              <div className="relative w-full max-w-xs">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint" />
+                <input
+                  type="text"
+                  value={quickSearch}
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
+                  onChange={(e) => setQuickSearch(e.target.value)}
+                  placeholder="Hızlı sembol aç (Gram, BTC, THYAO, NVDA)..."
+                  className="w-full rounded-md border border-line bg-subtle py-1.5 pl-8 pr-3 text-xs text-ink placeholder-ink-faint outline-none focus:border-accent"
+                />
+                {searchFocused && searchResults.length > 0 ? (
+                  <div className="absolute left-0 right-0 top-full z-40 mt-1 overflow-hidden rounded-lg border border-line-strong bg-panel shadow-xl">
+                    {searchResults.map((item) => {
+                      const p = currency === "TRY" ? item.priceTRY : item.priceUSD;
+                      const pos = item.changePct24h >= 0;
+                      return (
+                        <button
+                          key={item.symbol}
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            setQuickSearch("");
+                            setSearchFocused(false);
+                            router.push(`/grafik?symbol=${encodeURIComponent(item.symbol)}`);
+                          }}
+                          className="flex w-full items-center justify-between px-3 py-2 text-left text-xs hover:bg-elevated"
+                        >
+                          <div>
+                            <span className="font-mono font-bold text-ink">{item.shortCode}</span>
+                            <span className="ml-2 text-ink-muted">{item.name}</span>
+                          </div>
+                          <div className="font-mono tabular-nums">
+                            <span className="text-ink">{formatPrice(p, currency)}</span>
+                            <span className={`ml-2 ${pos ? "text-up" : "text-down"}`}>
+                              {formatPercent(item.changePct24h)}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+
+            {/* Right Utility Controls */}
+            <div className="flex items-center gap-3">
+              {snapshot ? (
+                <div className="hidden items-center gap-3 font-mono text-[11px] text-ink-muted xl:flex">
+                  <span>
+                    USD/TRY{" "}
+                    <strong className="text-ink tabular-nums">
+                      {formatNumber(snapshot.fx.usdTry, 2)}
+                    </strong>
+                  </span>
+                  <span className="text-line-strong">|</span>
+                  <span>
+                    EUR/TRY{" "}
+                    <strong className="text-ink tabular-nums">
+                      {formatNumber(snapshot.fx.eurTry, 2)}
+                    </strong>
+                  </span>
+                  <span className="text-line-strong">|</span>
+                  <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-ink-faint">
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        snapshot.mode === "LIVE" ? "bg-up" : "bg-accent"
+                      }`}
+                    />
+                    {snapshot.mode === "LIVE"
+                      ? "Canlı"
+                      : snapshot.mode === "HYBRID"
+                        ? "Hibrit"
+                        : "Simülasyon"}
+                  </span>
+                </div>
+              ) : null}
+
+              {/* Currency Switcher */}
+              <div className="flex items-center rounded-md border border-line bg-subtle p-0.5 font-mono text-[11px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setCurrency("TRY")}
+                  className={`rounded px-2 py-0.5 transition ${
+                    currency === "TRY"
+                      ? "bg-panel text-ink shadow-sm"
+                      : "text-ink-faint hover:text-ink"
+                  }`}
+                >
+                  TRY
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCurrency("USD")}
+                  className={`rounded px-2 py-0.5 transition ${
+                    currency === "USD"
+                      ? "bg-panel text-ink shadow-sm"
+                      : "text-ink-faint hover:text-ink"
+                  }`}
+                >
+                  USD
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Slim Ticker Tape */}
+          <div className="overflow-hidden border-t border-line bg-subtle/70 py-1">
+            {tickerQuotes.length > 0 ? (
+              <div className="animate-marquee flex items-center gap-5 px-4">
+                {[...tickerQuotes, ...tickerQuotes].map((q, idx) => {
+                  const p = currency === "TRY" ? q.priceTRY : q.priceUSD;
+                  const pos = q.changePct24h >= 0;
+                  return (
+                    <Link
+                      key={`${q.symbol}-${idx}`}
+                      href={`/grafik?symbol=${encodeURIComponent(q.symbol)}`}
+                      className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] hover:opacity-80"
+                    >
+                      <span className="font-semibold text-ink">{q.shortCode}</span>
+                      <span className="text-ink-muted tabular-nums">
+                        {formatPrice(p, currency)}
+                      </span>
+                      <span className={pos ? "text-up" : "text-down"}>
+                        {formatPercent(q.changePct24h)}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="px-4 font-mono text-[10px] text-ink-faint">
+                Veriler yükleniyor...
+              </div>
+            )}
+          </div>
+        </header>
+
+        {/* Page Container */}
+        <main className="mx-auto w-full max-w-[1360px] flex-1 p-4 sm:p-5">
+          {children}
+        </main>
+
+        <footer className="mt-8 border-t border-line px-5 py-4">
+          <div className="mx-auto flex max-w-[1360px] flex-col items-center justify-between gap-2 text-[11px] text-ink-faint sm:flex-row">
+            <span>FinWick — Piyasa, Portföy ve Teknik Analiz Çalışma Alanı</span>
+            <span>Veriler bilgilendirme amaçlıdır; yatırım tavsiyesi değildir.</span>
+          </div>
+        </footer>
+      </div>
+    </div>
+  );
+}

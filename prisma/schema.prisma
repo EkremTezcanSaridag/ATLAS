@@ -120,7 +120,7 @@ model ChartDrawing {
   timeframe String   @default("1D")
   tool      String   // TRENDLINE | HORIZONTAL | RAY | RECTANGLE | FIB | TEXT
   points    String   // JSON string: Array<{ time: number; price: number }>
-  color     String   @default("#22d3ee")
+  color     String   @default("#f06820")
   label     String?
   createdAt DateTime @default(now())
 

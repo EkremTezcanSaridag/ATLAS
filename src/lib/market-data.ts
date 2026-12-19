@@ -91,12 +91,15 @@ function computeSimulatedDrift(symbol: string, volatility: number): {
   const changePct24h = Math.round(rawChangePct * 100) / 100;
 
   const sparkline: number[] = [];
-  for (let i = 23; i >= 0; i--) {
-    const t = bucket - i * 45;
-    const w =
-      Math.sin(t * 0.015 + seed) * volatility * 1.1 +
-      Math.sin(t * 0.27 + seed * 3.1) * volatility * 0.14;
-    sparkline.push(1 + w);
+  let walk = 1.0;
+  for (let i = 0; i < 28; i++) {
+    const stepSeed = seed * 13.7 + Math.floor(bucket / 12) + i * 2.13;
+    const n1 = seededNoise(stepSeed) - 0.5;
+    const n2 = seededNoise(stepSeed * 3.7 + 19.1) - 0.5;
+    const drift = (rawChangePct / 100) / 28;
+    const step = (n1 * 0.7 + n2 * 0.5) * volatility * 0.55 + drift;
+    walk = Math.max(0.75, walk * (1 + step));
+    sparkline.push(walk);
   }
 
   return { multiplier, changePct24h, sparkline };

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { getCurrentUser } from "@/lib/auth";
 import { AppProvider } from "@/components/AppProvider";
-import { Navbar } from "@/components/Navbar";
+import { AppShell } from "@/components/AppShell";
 
 export const metadata: Metadata = {
   title: "FinWick — Kıymetli Madenler, Kripto, Borsa & Teknik Grafik Terminali",
@@ -26,27 +26,10 @@ export default async function RootLayout({
     : null;
 
   return (
-    <html lang="tr" className="dark">
-      <body className="min-h-screen bg-carbon-950 text-zinc-100 antialiased">
+    <html lang="tr">
+      <body className="min-h-screen bg-app text-ink antialiased">
         <AppProvider initialUser={initialUser}>
-          <div className="flex min-h-screen flex-col">
-            <Navbar />
-            <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 sm:px-6">
-              {children}
-            </main>
-            <footer className="mt-10 border-t border-carbon-800 bg-carbon-950 py-5">
-              <div className="mx-auto flex max-w-[1440px] flex-col items-center justify-between gap-3 px-4 text-xs text-zinc-500 sm:flex-row sm:px-6">
-                <p>
-                  <span className="font-semibold text-brand-400">FINWICK</span> — Çoklu Piyasa &
-                  Teknik Analiz Terminali
-                </p>
-                <p>
-                  Bu platformdaki fiyat, grafik ve makro veriler bilgilendirme amaçlıdır; yatırım
-                  tavsiyesi niteliği taşımaz.
-                </p>
-              </div>
-            </footer>
-          </div>
+          <AppShell>{children}</AppShell>
         </AppProvider>
       </body>
     </html>
