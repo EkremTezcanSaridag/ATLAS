@@ -3,7 +3,7 @@ import { getAssetCandles, HistoryRange, Timeframe } from "@/lib/market-data";
 
 export const dynamic = "force-dynamic";
 
-const ALLOWED_TF = new Set<Timeframe>(["15m", "1H", "4H", "1D", "1W", "1M"]);
+const ALLOWED_TF = new Set<Timeframe>(["1m", "5m", "15m", "1H", "4H", "1D", "1W", "1M"]);
 const ALLOWED_RANGE = new Set<HistoryRange>(["3M", "1Y", "3Y", "5Y", "10Y", "MAX"]);
 
 export async function GET(request: Request) {

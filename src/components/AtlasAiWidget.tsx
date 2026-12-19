@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Send, X } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
+import { ASSET_CATALOG } from "@/lib/assets";
 import { IS_STATIC_MODE } from "@/lib/client-api";
 import { formatCompactMoney, formatPercent, formatPrice } from "@/lib/format";
 
@@ -123,7 +124,7 @@ export function AtlasAiWidget() {
     {
       id: "welcome",
       role: "assistant",
-      text: "Merhaba! Ben Atlas AI. 191 varlığın canlı fiyat, hacim ve piyasa hareketlerini anlık takip ediyorum. Hisse, kripto, altın veya genel piyasa hakkında dilediğini sorabilirsin.",
+      text: `Merhaba! Ben Atlas AI. ${ASSET_CATALOG.length} varlığın canlı fiyat, hacim ve piyasa hareketlerini anlık takip ediyorum. Hisse, kripto, altın veya genel piyasa hakkında dilediğini sorabilirsin.`,
     },
   ]);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -403,7 +404,9 @@ export function AtlasAiWidget() {
               <AtlasMascot size={36} mood={loading ? "thinking" : messages.length > 1 ? "happy" : "idle"} />
               <div>
                 <p className="text-xs font-bold text-ink">Atlas AI</p>
-                <p className="font-mono text-[9px] text-up">● Canlı Piyasa Asistanı · 191 Varlık</p>
+                <p className="font-mono text-[9px] text-up">
+                  ● Canlı Piyasa Asistanı · {quotes.length || ASSET_CATALOG.length} Varlık
+                </p>
               </div>
             </div>
             <button

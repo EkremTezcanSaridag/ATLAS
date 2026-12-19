@@ -26,6 +26,7 @@ import {
   MousePointer2,
   MoveUpRight,
   Radar,
+  RotateCcw,
   Ruler,
   SlidersHorizontal,
   Square,
@@ -34,6 +35,8 @@ import {
   TrendingUp,
   Type,
   Undo2,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { SecondaryChartPane } from "@/components/SecondaryChartPane";
@@ -77,6 +80,8 @@ interface StoredDrawing {
 }
 
 const TIMEFRAMES: Array<{ id: Timeframe; label: string }> = [
+  { id: "1m", label: "1dk" },
+  { id: "5m", label: "5dk" },
   { id: "15m", label: "15dk" },
   { id: "1H", label: "1S" },
   { id: "4H", label: "4S" },
@@ -195,6 +200,9 @@ export function ChartStudio() {
   const macdChartRef = useRef<IChartApi | null>(null);
   const mainSeriesRef = useRef<ISeriesApi<"Candlestick" | "Area" | "Line"> | null>(null);
   const candlesRef = useRef<CandlePoint[]>([]);
+  const quoteMapRef = useRef(quoteMap);
+  quoteMapRef.current = quoteMap;
+  const savedLogicalRangeRef = useRef<{ from: number; to: number } | null>(null);
   const [chartSize, setChartSize] = useState({ width: 800, height: 500 });
 
   useEffect(() => {
@@ -212,6 +220,7 @@ export function ChartStudio() {
     setLoadingCandles(true);
     setDraftStart(null);
     setMeasureBox(null);
+    savedLogicalRangeRef.current = null;
 
     apiFetch(
       `/api/candles?symbol=${encodeURIComponent(symbol)}&tf=${encodeURIComponent(timeframe)}&range=${encodeURIComponent(historyRange)}&currency=${currency}`,
@@ -341,9 +350,26 @@ export function ChartStudio() {
       },
       timeScale: {
         borderColor: borderHex,
-        timeVisible: timeframe === "15m" || timeframe === "1H" || timeframe === "4H",
+        timeVisible:
+          timeframe === "1m" ||
+          timeframe === "5m" ||
+          timeframe === "15m" ||
+          timeframe === "1H" ||
+          timeframe === "4H",
         secondsVisible: false,
         rightOffset: 8,
+        minBarSpacing: 1.5,
+      },
+      handleScroll: {
+        mouseWheel: true,
+        pressedMouseMove: true,
+        horzTouchDrag: true,
+        vertTouchDrag: false,
+      },
+      handleScale: {
+        axisPressedMouseMove: true,
+        mouseWheel: true,
+        pinch: true,
       },
     });
 
@@ -382,7 +408,7 @@ export function ChartStudio() {
       const s = chart.addLineSeries({
         color: "#f06820",
         lineWidth: 2,
-        title: currentQuote?.shortCode ?? symbol,
+        title: quoteMapRef.current.get(symbol)?.shortCode ?? symbol,
       });
       s.setData(candles.map((c) => ({ time: c.time as UTCTimestamp, value: c.close })));
       mainSeries = s;
@@ -391,7 +417,7 @@ export function ChartStudio() {
 
     // Compare Mode overlay line (Percentage scale)
     if (isCompareActive) {
-      const cmpQuote = quoteMap.get(compareSymbol);
+      const cmpQuote = quoteMapRef.current.get(compareSymbol);
       const cmpSeries = chart.addLineSeries({
         color: "#3b82f6",
         lineWidth: 2,
@@ -482,7 +508,11 @@ export function ChartStudio() {
       l.setData(bb.lower.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
     }
 
-    chart.timeScale().fitContent();
+    if (savedLogicalRangeRef.current) {
+      chart.timeScale().setVisibleLogicalRange(savedLogicalRangeRef.current);
+    } else {
+      chart.timeScale().fitContent();
+    }
 
     const candleByTime = new Map(candles.map((c) => [c.time, c]));
     chart.subscribeCrosshairMove((param) => {
@@ -494,11 +524,12 @@ export function ChartStudio() {
 
     const triggerOverlaySync = () => setViewportTick((t) => t + 1);
     chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
-      triggerOverlaySync();
       if (range) {
+        savedLogicalRangeRef.current = { from: range.from, to: range.to };
         rsiChartRef.current?.timeScale().setVisibleLogicalRange(range);
         macdChartRef.current?.timeScale().setVisibleLogicalRange(range);
       }
+      triggerOverlaySync();
     });
 
     // RSI 14 Sub-Chart
@@ -592,12 +623,62 @@ export function ChartStudio() {
     showAutoSR,
     detectedSR,
     timeframe,
-    isFullscreen,
-    splitView,
-    currentQuote,
-    quoteMap,
     symbol,
   ]);
+
+  // Smooth live last-bar tick WITHOUT tearing down the chart or resetting user zoom
+  useEffect(() => {
+    const series = mainSeriesRef.current;
+    const list = candlesRef.current;
+    if (!series || !currentQuote || list.length === 0 || compareSymbol) return;
+    const livePrice = currency === "TRY" ? currentQuote.priceTRY : currentQuote.priceUSD;
+    if (!Number.isFinite(livePrice) || livePrice <= 0) return;
+    const last = list[list.length - 1];
+    const updated: CandlePoint = {
+      ...last,
+      close: livePrice,
+      high: Math.max(last.high, livePrice),
+      low: Math.min(last.low, livePrice),
+    };
+    list[list.length - 1] = updated;
+    try {
+      if (chartStyle === "CANDLE") {
+        series.update({
+          time: updated.time as UTCTimestamp,
+          open: updated.open,
+          high: updated.high,
+          low: updated.low,
+          close: updated.close,
+        });
+      } else {
+        series.update({
+          time: updated.time as UTCTimestamp,
+          value: updated.close,
+        });
+      }
+    } catch {}
+  }, [currentQuote, currency, chartStyle, compareSymbol]);
+
+  const handleZoom = useCallback((factor: number) => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const ts = chart.timeScale();
+    const cur = ts.getVisibleLogicalRange();
+    if (!cur) return;
+    const span = cur.to - cur.from;
+    const nextSpan = Math.max(12, Math.min(candlesRef.current.length + 20, span * factor));
+    const anchor = cur.to;
+    const nextRange = { from: anchor - nextSpan, to: anchor };
+    savedLogicalRangeRef.current = nextRange;
+    ts.setVisibleLogicalRange(nextRange);
+  }, []);
+
+  const handleResetZoom = useCallback(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    savedLogicalRangeRef.current = null;
+    chart.timeScale().fitContent();
+  }, []);
 
   const pointToXY = useCallback((pt: DrawingPoint): { x: number; y: number } | null => {
     const chart = chartRef.current;
@@ -1169,7 +1250,11 @@ export function ChartStudio() {
                     setHistoryRange(r.id);
                     if (
                       (r.id === "5Y" || r.id === "10Y" || r.id === "MAX") &&
-                      (timeframe === "15m" || timeframe === "1H" || timeframe === "4H")
+                      (timeframe === "1m" ||
+                        timeframe === "5m" ||
+                        timeframe === "15m" ||
+                        timeframe === "1H" ||
+                        timeframe === "4H")
                     ) {
                       setTimeframe(r.autoTf ?? "1W");
                     }
@@ -1390,7 +1475,33 @@ export function ChartStudio() {
                 </>
               ) : null}
             </div>
-            <div className="flex items-center gap-2 text-ink-muted">
+            <div className="flex items-center gap-1.5 text-ink-muted">
+              <div className="flex items-center rounded border border-line bg-panel p-0.5">
+                <button
+                  type="button"
+                  onClick={() => handleZoom(0.7)}
+                  className="rounded p-1 text-ink-muted hover:bg-subtle hover:text-ink"
+                  title="Yakınlaştır (+)"
+                >
+                  <ZoomIn className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleZoom(1.4)}
+                  className="rounded p-1 text-ink-muted hover:bg-subtle hover:text-ink"
+                  title="Uzaklaştır (-)"
+                >
+                  <ZoomOut className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResetZoom}
+                  className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-muted hover:bg-subtle hover:text-ink"
+                  title="Grafiği Sığdır"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                </button>
+              </div>
               <span className="font-mono text-[10px]">
                 {candleSource === "LIVE" ? "CANLI" : "TARİHSEL HİBRİT"}
               </span>

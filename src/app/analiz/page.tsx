@@ -6,11 +6,11 @@ import { Grid3X3, Network, Radar, TrendingDown, TrendingUp } from "lucide-react"
 import { useApp } from "@/components/AppProvider";
 import { formatCompactMoney, formatPercent, formatPrice } from "@/lib/format";
 import { calculateEMA, calculateRSI, calculateSMA } from "@/lib/indicators";
-import type { CandlePoint } from "@/lib/market-data";
+import type { CandlePoint, MarketQuote } from "@/lib/market-data";
 import { apiFetch } from "@/lib/client-api";
 
 type AnalysisTab = "HEATMAP" | "CORRELATION" | "SCREENER";
-type HeatmapGroup = "BIST" | "US_STOCK" | "CRYPTO";
+type HeatmapGroup = "BIST" | "US_STOCK" | "CRYPTO" | "METAL_FX";
 type ScreenerFilter = "ALL" | "OVERSOLD" | "OVERBOUGHT" | "GOLDEN" | "DEATH";
 
 const CORR_SYMBOLS = [
@@ -24,6 +24,73 @@ const CORR_SYMBOLS = [
   "THYAO.IS",
   "NVDA",
 ];
+
+interface RectItem<T> {
+  item: T;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Recursive balanced binary-split Treemap layout (produces Finviz / TradingView-like near-square blocks).
+ */
+function layoutTreemap<T>(
+  items: Array<{ item: T; weight: number }>,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+): RectItem<T>[] {
+  if (items.length === 0 || w <= 0 || h <= 0) return [];
+  if (items.length === 1) {
+    return [{ item: items[0].item, x, y, w, h }];
+  }
+
+  const total = items.reduce((acc, it) => acc + it.weight, 0) || 1;
+  let acc = 0;
+  let splitIdx = 1;
+  let bestDiff = Infinity;
+
+  for (let i = 0; i < items.length - 1; i++) {
+    acc += items[i].weight;
+    const diff = Math.abs(acc - total / 2);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      splitIdx = i + 1;
+    }
+  }
+
+  const left = items.slice(0, splitIdx);
+  const right = items.slice(splitIdx);
+  const leftSum = left.reduce((s, it) => s + it.weight, 0);
+  const ratio = leftSum / total;
+
+  if (w >= h) {
+    const lw = w * ratio;
+    return [
+      ...layoutTreemap(left, x, y, lw, h),
+      ...layoutTreemap(right, x + lw, y, w - lw, h),
+    ];
+  } else {
+    const lh = h * ratio;
+    return [
+      ...layoutTreemap(left, x, y, w, lh),
+      ...layoutTreemap(right, x, y + lh, w, h - lh),
+    ];
+  }
+}
+
+function getHeatColor(pct: number): { bg: string; text: string } {
+  if (pct >= 3.0) return { bg: "#15803d", text: "#ffffff" };
+  if (pct >= 1.4) return { bg: "#166534", text: "#ecfdf5" };
+  if (pct > 0.15) return { bg: "#14532d", text: "#d1fae5" };
+  if (pct <= -3.0) return { bg: "#dc2626", text: "#ffffff" };
+  if (pct <= -1.4) return { bg: "#b91c1c", text: "#fef2f2" };
+  if (pct < -0.15) return { bg: "#7f1d1d", text: "#fee2e2" };
+  return { bg: "#2b313c", text: "#e2e8f0" };
+}
 
 function pearsonCorrelation(a: number[], b: number[]): number {
   const n = Math.min(a.length, b.length);
@@ -54,6 +121,8 @@ export default function AnalysisPage() {
   const { currency, snapshot } = useApp();
   const [activeTab, setActiveTab] = useState<AnalysisTab>("HEATMAP");
   const [heatmapGroup, setHeatmapGroup] = useState<HeatmapGroup>("BIST");
+  const [heatmapLimit, setHeatmapLimit] = useState<number>(42);
+  const [hoveredQuote, setHoveredQuote] = useState<MarketQuote | null>(null);
   const [screenerFilter, setScreenerFilter] = useState<ScreenerFilter>("ALL");
 
   // Correlation matrix state
@@ -77,24 +146,85 @@ export default function AnalysisPage() {
   >([]);
   const [screenerLoading, setScreenerLoading] = useState(false);
 
-  // Heatmap grouping
-  const heatmapBySector = useMemo(() => {
+  // Treemap sector + tile layout
+  const treemapSectors = useMemo(() => {
     if (!snapshot) return [];
-    const items = snapshot.quotes.filter((q) => q.category === heatmapGroup);
-    const map = new Map<string, typeof items>();
-    for (const item of items) {
-      const list = map.get(item.sector) ?? [];
-      list.push(item);
-      map.set(item.sector, list);
+    const filtered = snapshot.quotes.filter((q) =>
+      heatmapGroup === "METAL_FX"
+        ? q.category === "METAL" || q.category === "INDEX_FX"
+        : q.category === heatmapGroup
+    );
+
+    const sortedBySize = [...filtered]
+      .sort(
+        (a, b) =>
+          (b.marketCapUSD || b.volume24hUSD || 1) - (a.marketCapUSD || a.volume24hUSD || 1)
+      )
+      .slice(0, heatmapLimit);
+
+    const bySector = new Map<string, MarketQuote[]>();
+    for (const q of sortedBySize) {
+      const arr = bySector.get(q.sector) ?? [];
+      arr.push(q);
+      bySector.set(q.sector, arr);
     }
-    return Array.from(map.entries())
-      .map(([sector, list]) => ({
-        sector,
-        items: list.sort(
-          (a, b) => (b.marketCapUSD ?? b.volume24hUSD) - (a.marketCapUSD ?? a.volume24hUSD)
-        ),
-      }))
-      .sort((a, b) => b.items.length - a.items.length);
+
+    const sectorEntries = Array.from(bySector.entries())
+      .map(([sector, items]) => {
+        const sortedItems = [...items].sort(
+          (a, b) =>
+            (b.marketCapUSD || b.volume24hUSD || 1) - (a.marketCapUSD || a.volume24hUSD || 1)
+        );
+        const rawWeight = sortedItems.reduce(
+          (sum, it) => sum + Math.pow(Math.max(it.marketCapUSD || it.volume24hUSD || 1e7, 1e7), 0.48),
+          0
+        );
+        const avgChange =
+          sortedItems.reduce((sum, it) => sum + it.changePct24h, 0) / Math.max(1, sortedItems.length);
+        return { sector, items: sortedItems, weight: rawWeight, avgChange };
+      })
+      .sort((a, b) => b.weight - a.weight);
+
+    const sectorRects = layoutTreemap(
+      sectorEntries.map((s) => ({ item: s, weight: s.weight })),
+      0,
+      0,
+      100,
+      100
+    );
+
+    return sectorRects.map((sr) => {
+      const tileRects = layoutTreemap(
+        sr.item.items.map((q) => ({
+          item: q,
+          weight: Math.pow(Math.max(q.marketCapUSD || q.volume24hUSD || 1e7, 1e7), 0.48),
+        })),
+        0,
+        0,
+        100,
+        100
+      );
+      return {
+        sector: sr.item.sector,
+        avgChange: sr.item.avgChange,
+        x: sr.x,
+        y: sr.y,
+        w: sr.w,
+        h: sr.h,
+        tiles: tileRects,
+      };
+    });
+  }, [snapshot, heatmapGroup, heatmapLimit]);
+
+  const groupStats = useMemo(() => {
+    if (!snapshot) return { total: 0, up: 0, down: 0 };
+    const filtered = snapshot.quotes.filter((q) =>
+      heatmapGroup === "METAL_FX"
+        ? q.category === "METAL" || q.category === "INDEX_FX"
+        : q.category === heatmapGroup
+    );
+    const up = filtered.filter((q) => q.changePct24h >= 0).length;
+    return { total: filtered.length, up, down: filtered.length - up };
   }, [snapshot, heatmapGroup]);
 
   // Compute Correlation Matrix when tab is active
@@ -142,7 +272,7 @@ export default function AnalysisPage() {
     let active = true;
     setScreenerLoading(true);
 
-    const targets = snapshot.quotes.slice(0, 48);
+    const targets = snapshot.quotes.slice(0, 60);
     Promise.all(
       targets.map(async (q) => {
         try {
@@ -207,7 +337,7 @@ export default function AnalysisPage() {
         <div>
           <h1 className="text-lg font-bold text-ink">Piyasa Analizi & Tarayıcı</h1>
           <p className="text-xs text-ink-muted">
-            Sektör ısı haritası, varlıklar arası korelasyon matrisi ve teknik indikatör tarayıcısı.
+            Oransal sektör ısı haritası (Treemap), korelasyon matrisi ve teknik sinyal tarayıcısı.
           </p>
         </div>
 
@@ -238,89 +368,242 @@ export default function AnalysisPage() {
         </div>
       </div>
 
-      {/* TAB 1: HEATMAP */}
+      {/* TAB 1: FINVIZ / TRADINGVIEW PROPORTIONAL TREEMAP HEATMAP */}
       {activeTab === "HEATMAP" ? (
-        <div className="space-y-4">
+        <div className="space-y-3">
+          {/* Controls + Color Scale */}
           <div className="fw-card flex flex-wrap items-center justify-between gap-3 p-3.5">
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
-                  { id: "BIST", label: "BIST 30" },
+                  { id: "BIST", label: "BIST Hisseleri" },
                   { id: "US_STOCK", label: "ABD Hisseleri" },
-                  { id: "CRYPTO", label: "Kripto (30)" },
+                  { id: "CRYPTO", label: "Kripto" },
+                  { id: "METAL_FX", label: "Emtia & Endeks" },
                 ] as const
               ).map((g) => (
                 <button
                   key={g.id}
                   type="button"
-                  onClick={() => setHeatmapGroup(g.id)}
+                  onClick={() => {
+                    setHeatmapGroup(g.id);
+                    setHoveredQuote(null);
+                  }}
                   className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
                     heatmapGroup === g.id
-                      ? "bg-elevated text-ink ring-1 ring-line-strong"
-                      : "text-ink-muted hover:text-ink"
+                      ? "bg-accent text-white"
+                      : "border border-line bg-subtle text-ink-muted hover:text-ink"
                   }`}
                 >
                   {g.label}
                 </button>
               ))}
+
+              <div className="ml-1 flex items-center rounded-md border border-line bg-subtle p-0.5 font-mono text-[10px]">
+                {[
+                  { n: 32, label: "İlk 32" },
+                  { n: 50, label: "İlk 50" },
+                  { n: 90, label: "Tümü" },
+                ].map((opt) => (
+                  <button
+                    key={opt.n}
+                    type="button"
+                    onClick={() => setHeatmapLimit(opt.n)}
+                    className={`rounded px-2 py-1 font-semibold transition ${
+                      heatmapLimit === opt.n
+                        ? "bg-panel text-ink shadow-sm"
+                        : "text-ink-faint hover:text-ink"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="flex items-center gap-2 font-mono text-[10px] text-ink-faint">
-              <span className="inline-block h-2.5 w-2.5 rounded-sm bg-down/80" /> Düşüş
-              <span className="inline-block h-2.5 w-2.5 rounded-sm bg-elevated" /> Nötr
-              <span className="inline-block h-2.5 w-2.5 rounded-sm bg-up/80" /> Yükseliş
+
+            {/* Color Scale Legend */}
+            <div className="flex items-center gap-1 font-mono text-[10px] text-ink-muted">
+              <span className="rounded px-1.5 py-0.5 text-white" style={{ backgroundColor: "#dc2626" }}>
+                -3%
+              </span>
+              <span className="rounded px-1.5 py-0.5 text-white" style={{ backgroundColor: "#b91c1c" }}>
+                -1.5%
+              </span>
+              <span className="rounded px-1.5 py-0.5 text-white" style={{ backgroundColor: "#2b313c" }}>
+                0%
+              </span>
+              <span className="rounded px-1.5 py-0.5 text-white" style={{ backgroundColor: "#166534" }}>
+                +1.5%
+              </span>
+              <span className="rounded px-1.5 py-0.5 text-white" style={{ backgroundColor: "#15803d" }}>
+                +3%
+              </span>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
-            {heatmapBySector.map((group) => (
-              <div key={group.sector} className="fw-card p-3.5">
-                <div className="mb-2.5 flex items-center justify-between border-b border-line pb-1.5">
-                  <h2 className="text-xs font-bold text-ink">{group.sector}</h2>
-                  <span className="font-mono text-[10px] text-ink-faint">
-                    {group.items.length} varlık
+          {/* Live Hover Inspector Bar */}
+          <div className="fw-card flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs">
+            {hoveredQuote ? (
+              <>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="rounded bg-elevated px-2 py-0.5 font-mono font-bold text-ink">
+                    {hoveredQuote.shortCode}
+                  </span>
+                  <span className="font-semibold text-ink">{hoveredQuote.name}</span>
+                  <span className="rounded bg-subtle px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+                    {hoveredQuote.sector}
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                  {group.items.map((q) => {
-                    const pct = q.changePct24h;
-                    const bgClass =
-                      pct >= 2.5
-                        ? "bg-up/25 border-up/50 text-up"
-                        : pct > 0
-                          ? "bg-up-soft border-up/30 text-up"
-                          : pct <= -2.5
-                            ? "bg-down/25 border-down/50 text-down"
-                            : pct < 0
-                              ? "bg-down-soft border-down/30 text-down"
-                              : "bg-subtle border-line text-ink-muted";
-
-                    return (
-                      <Link
-                        key={q.symbol}
-                        href={`/grafik?symbol=${encodeURIComponent(q.symbol)}`}
-                        className={`flex flex-col justify-between rounded-md border p-2 transition hover:scale-[1.02] ${bgClass}`}
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="font-mono text-[11px] font-bold text-ink">
-                            {q.shortCode}
-                          </span>
-                          <span className="font-mono text-[10px] font-semibold tabular-nums">
-                            {formatPercent(pct)}
-                          </span>
-                        </div>
-                        <p className="mt-1 truncate text-[10px] text-ink-muted">{q.name}</p>
-                        <p className="mt-0.5 font-mono text-[10px] text-ink-faint tabular-nums">
-                          {formatCompactMoney(
-                            currency === "TRY" ? q.marketCapTRY : q.marketCapUSD,
-                            currency
-                          )}
-                        </p>
-                      </Link>
-                    );
-                  })}
+                <div className="flex flex-wrap items-center gap-4 font-mono text-xs tabular-nums">
+                  <span className="font-bold text-ink">
+                    {formatPrice(
+                      currency === "TRY" ? hoveredQuote.priceTRY : hoveredQuote.priceUSD,
+                      currency
+                    )}
+                  </span>
+                  <span
+                    className={`rounded px-1.5 py-0.5 font-bold ${
+                      hoveredQuote.changePct24h >= 0
+                        ? "bg-up-soft text-up"
+                        : "bg-down-soft text-down"
+                    }`}
+                  >
+                    {formatPercent(hoveredQuote.changePct24h)}
+                  </span>
+                  <span className="text-ink-muted">
+                    Hacim:{" "}
+                    <strong className="text-ink">
+                      {formatCompactMoney(
+                        currency === "TRY" ? hoveredQuote.volume24hTRY : hoveredQuote.volume24hUSD,
+                        currency
+                      )}
+                    </strong>
+                  </span>
+                  {(currency === "TRY" ? hoveredQuote.marketCapTRY : hoveredQuote.marketCapUSD) ? (
+                    <span className="text-ink-muted">
+                      PD:{" "}
+                      <strong className="text-ink">
+                        {formatCompactMoney(
+                          currency === "TRY"
+                            ? hoveredQuote.marketCapTRY
+                            : hoveredQuote.marketCapUSD,
+                          currency
+                        )}
+                      </strong>
+                    </span>
+                  ) : null}
+                  {hoveredQuote.peRatio ? (
+                    <span className="text-ink-muted">
+                      F/K: <strong className="text-accent">{hoveredQuote.peRatio.toFixed(1)}x</strong>
+                    </span>
+                  ) : null}
+                </div>
+              </>
+            ) : (
+              <div className="flex w-full flex-wrap items-center justify-between gap-2 text-ink-muted">
+                <span>
+                  Detayları görmek için bir kutunun üzerine gel; grafiğini açmak için tıkla. Kutu
+                  boyutu piyasa değerine/hacme göredir.
+                </span>
+                <div className="flex items-center gap-3 font-mono text-[11px]">
+                  <span className="text-up">▲ {groupStats.up} Yükselen</span>
+                  <span className="text-down">▼ {groupStats.down} Düşen</span>
                 </div>
               </div>
-            ))}
+            )}
+          </div>
+
+          {/* True Proportional Treemap Canvas */}
+          <div className="fw-card overflow-hidden p-1.5">
+            <div className="relative h-[560px] w-full overflow-hidden rounded-md bg-[#0b0d10] sm:h-[640px]">
+              {treemapSectors.map((sec) => (
+                <div
+                  key={sec.sector}
+                  style={{
+                    left: `${sec.x}%`,
+                    top: `${sec.y}%`,
+                    width: `${sec.w}%`,
+                    height: `${sec.h}%`,
+                  }}
+                  className="absolute flex flex-col border-[1.5px] border-[#0b0d10] bg-[#14171c]"
+                >
+                  {/* Crisp Sector Header Strip */}
+                  <div className="flex h-5 shrink-0 items-center justify-between gap-1 overflow-hidden bg-[#0e1116] px-1.5 font-mono text-[9px] font-bold uppercase tracking-wider text-[#cbd5e1]">
+                    <span className="truncate">{sec.sector}</span>
+                    {sec.w > 14 ? (
+                      <span className={sec.avgChange >= 0 ? "text-up" : "text-down"}>
+                        {formatPercent(sec.avgChange)}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {/* Proportional Tiles inside Sector */}
+                  <div className="relative flex-1">
+                    {sec.tiles.map((tile) => {
+                      const q = tile.item;
+                      const heat = getHeatColor(q.changePct24h);
+                      const absW = (sec.w * tile.w) / 100;
+                      const absH = (sec.h * tile.h) / 100;
+                      const isLarge = absW > 11 && absH > 12;
+                      const isMedium = absW > 6.5 && absH > 7.5;
+                      const isTiny = absW < 4.5 || absH < 5;
+
+                      return (
+                        <Link
+                          key={q.symbol}
+                          href={`/grafik?symbol=${encodeURIComponent(q.symbol)}`}
+                          onMouseEnter={() => setHoveredQuote(q)}
+                          onFocus={() => setHoveredQuote(q)}
+                          style={{
+                            left: `${tile.x}%`,
+                            top: `${tile.y}%`,
+                            width: `${tile.w}%`,
+                            height: `${tile.h}%`,
+                            backgroundColor: heat.bg,
+                            color: heat.text,
+                          }}
+                          className="group absolute flex flex-col items-center justify-center overflow-hidden border border-[#0b0d10]/85 p-1 text-center transition duration-150 hover:z-20 hover:brightness-110 hover:ring-2 hover:ring-white/85"
+                        >
+                          <span
+                            className={`truncate font-mono font-extrabold leading-none tracking-tight ${
+                              isLarge
+                                ? "text-sm sm:text-base"
+                                : isMedium
+                                  ? "text-[11px] sm:text-xs"
+                                  : isTiny
+                                    ? "text-[8px]"
+                                    : "text-[10px]"
+                            }`}
+                          >
+                            {q.shortCode}
+                          </span>
+
+                          {!isTiny ? (
+                            <span
+                              className={`mt-0.5 font-mono font-semibold tabular-nums leading-none opacity-95 ${
+                                isLarge ? "text-xs" : "text-[9px]"
+                              }`}
+                            >
+                              {formatPercent(q.changePct24h)}
+                            </span>
+                          ) : null}
+
+                          {isLarge ? (
+                            <span className="mt-1 hidden font-mono text-[10px] opacity-80 sm:inline">
+                              {formatPrice(
+                                currency === "TRY" ? q.priceTRY : q.priceUSD,
+                                currency,
+                                true
+                              )}
+                            </span>
+                          ) : null}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       ) : null}

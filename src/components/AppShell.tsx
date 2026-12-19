@@ -25,6 +25,7 @@ import { AtlasAiWidget } from "@/components/AtlasAiWidget";
 import { AtlasCoinMark } from "@/components/AtlasLogo";
 import { LiveNewsToast } from "@/components/LiveNewsToast";
 import { RouteTransitionLoader } from "@/components/RouteTransitionLoader";
+import { ASSET_CATALOG } from "@/lib/assets";
 import { BRAND } from "@/lib/brand";
 import { formatNumber, formatPercent, formatPrice } from "@/lib/format";
 
@@ -397,7 +398,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   onFocus={() => setSearchFocused(true)}
                   onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
                   onChange={(e) => setQuickSearch(e.target.value)}
-                  placeholder="191 varlıkta ara (BTC, THYAO, NVDA, BIST100)..."
+                  placeholder={`${ASSET_CATALOG.length} varlıkta ara (BTC, THYAO, NVDA, BIST100)...`}
                   className="w-full rounded-md border border-line bg-subtle py-1.5 pl-8 pr-3 text-xs text-ink placeholder-ink-faint outline-none focus:border-accent"
                 />
                 {searchFocused && searchResults.length > 0 ? (

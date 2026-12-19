@@ -13,7 +13,7 @@ import {
   getAssetBySymbol,
 } from "@/lib/assets";
 
-export type Timeframe = "15m" | "1H" | "4H" | "1D" | "1W" | "1M";
+export type Timeframe = "1m" | "5m" | "15m" | "1H" | "4H" | "1D" | "1W" | "1M";
 export type HistoryRange = "3M" | "1Y" | "3Y" | "5Y" | "10Y" | "MAX";
 
 export interface MarketQuote {
@@ -625,6 +625,8 @@ export async function getMarketSnapshot(forceRefresh = false): Promise<MarketSna
 }
 
 const TF_SECONDS: Record<Timeframe, number> = {
+  "1m": 60,
+  "5m": 5 * 60,
   "15m": 15 * 60,
   "1H": 60 * 60,
   "4H": 4 * 60 * 60,
@@ -634,6 +636,8 @@ const TF_SECONDS: Record<Timeframe, number> = {
 };
 
 const BINANCE_TF: Record<Timeframe, string> = {
+  "1m": "1m",
+  "5m": "5m",
   "15m": "15m",
   "1H": "1h",
   "4H": "4h",
@@ -655,6 +659,8 @@ function resolveYahooParams(
   timeframe: Timeframe,
   range: HistoryRange
 ): { range: string; interval: string } {
+  if (timeframe === "1m") return { range: "1d", interval: "1m" };
+  if (timeframe === "5m") return { range: "5d", interval: "5m" };
   if (timeframe === "15m") return { range: "5d", interval: "15m" };
   if (timeframe === "1H") return { range: "2mo", interval: "60m" };
   if (timeframe === "4H") return { range: "6mo", interval: "60m" };
@@ -755,7 +761,9 @@ function generateDeepHistoricalCandles(
 
   const desiredDays = RANGE_DAYS[range];
   let count: number;
-  if (timeframe === "15m") count = 240;
+  if (timeframe === "1m") count = 240;
+  else if (timeframe === "5m") count = 240;
+  else if (timeframe === "15m") count = 240;
   else if (timeframe === "1H") count = 320;
   else if (timeframe === "4H") count = 420;
   else if (timeframe === "1D") count = Math.min(2600, Math.max(90, Math.round(desiredDays)));

@@ -75,7 +75,12 @@ export function SecondaryChartPane({
       rightPriceScale: { borderColor: isLight ? "#e2e5eb" : "#252a33" },
       timeScale: {
         borderColor: isLight ? "#e2e5eb" : "#252a33",
-        timeVisible: timeframe === "15m" || timeframe === "1H" || timeframe === "4H",
+        timeVisible:
+          timeframe === "1m" ||
+          timeframe === "5m" ||
+          timeframe === "15m" ||
+          timeframe === "1H" ||
+          timeframe === "4H",
       },
     });
 

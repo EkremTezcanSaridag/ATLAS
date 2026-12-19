@@ -1,24 +1,22 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Calculator, RefreshCw, Scale, ShieldAlert, TrendingUp } from "lucide-react";
+import { Calculator, RefreshCw, ShieldAlert, TrendingUp } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { ASSET_CATALOG, CATEGORY_LABELS } from "@/lib/assets";
-import { formatNumber, formatPercent, formatPrice, formatQuantity } from "@/lib/format";
+import {
+  formatCompactMoney,
+  formatNumber,
+  formatPercent,
+  formatPrice,
+  formatQuantity,
+} from "@/lib/format";
 import { apiFetch, type SimulationSeriesResult } from "@/lib/client-api";
 
-type ToolTab = "DCA" | "SPREAD" | "RISK";
+type ToolTab = "DCA" | "RISK";
+type ChartMetricMode = "VALUE" | "PERCENT";
 
 const SERIES_COLORS = ["#f06820", "#16c784", "#3b82f6", "#a855f7"];
-
-const PHYSICAL_GOLD_SYMBOLS = [
-  { symbol: "GRAMALTIN", fineGramsPerUnit: 0.995, defaultWorkmanship: 0.4 },
-  { symbol: "CEYREK", fineGramsPerUnit: 1.6065, defaultWorkmanship: 1.5 },
-  { symbol: "YARIM", fineGramsPerUnit: 3.213, defaultWorkmanship: 1.4 },
-  { symbol: "TAM", fineGramsPerUnit: 6.426, defaultWorkmanship: 1.3 },
-  { symbol: "ATA", fineGramsPerUnit: 6.6098, defaultWorkmanship: 1.1 },
-  { symbol: "BILEZIK22", fineGramsPerUnit: 0.916, defaultWorkmanship: 4.5 },
-];
 
 export default function ToolsStudioPage() {
   const { currency, quoteMap } = useApp();
@@ -36,6 +34,8 @@ export default function ToolsStudioPage() {
   ]);
   const [simResults, setSimResults] = useState<SimulationSeriesResult[]>([]);
   const [simLoading, setSimLoading] = useState(false);
+  const [chartMetric, setChartMetric] = useState<ChartMetricMode>("VALUE");
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   const runSimulation = useCallback(async () => {
     setSimLoading(true);
@@ -51,6 +51,7 @@ export default function ToolsStudioPage() {
       if (res.ok) {
         const data = await res.json();
         setSimResults(data.results ?? []);
+        setHoverIdx(null);
       }
     } finally {
       setSimLoading(false);
@@ -73,86 +74,156 @@ export default function ToolsStudioPage() {
     });
   };
 
-  // Build SVG comparison chart geometry
+  // Build rich SVG comparison chart geometry with Y-axis, X-axis, % mode, and hover points
   const simChart = useMemo(() => {
     if (simResults.length === 0) return null;
-    const w = 760;
-    const h = 230;
-    const padX = 12;
-    const padY = 16;
+    const basePoints = simResults[0]?.points ?? [];
+    const pointCount = basePoints.length;
+    if (pointCount < 2) return null;
 
-    let maxVal = 0;
+    const w = 780;
+    const h = 280;
+    const padL = 66;
+    const padR = 76;
+    const padT = 18;
+    const padB = 28;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    let minY = chartMetric === "VALUE" ? 0 : 0;
+    let maxY = chartMetric === "VALUE" ? 0 : 10;
+
     for (const s of simResults) {
       for (const p of s.points) {
-        if (p.value > maxVal) maxVal = p.value;
-        if (p.invested > maxVal) maxVal = p.invested;
+        const v =
+          chartMetric === "VALUE"
+            ? p.value
+            : p.invested > 0
+              ? ((p.value - p.invested) / p.invested) * 100
+              : 0;
+        if (v > maxY) maxY = v;
+        if (v < minY) minY = v;
+        if (chartMetric === "VALUE" && p.invested > maxY) maxY = p.invested;
       }
     }
-    if (maxVal <= 0) return null;
+
+    if (chartMetric === "PERCENT") {
+      minY = Math.min(0, Math.floor(minY / 10) * 10 - 10);
+      maxY = Math.max(20, Math.ceil(maxY / 10) * 10 + 10);
+    } else {
+      minY = 0;
+      maxY = maxY > 0 ? maxY * 1.06 : 1;
+    }
+
+    const spanY = Math.max(1e-6, maxY - minY);
+    const xAt = (i: number) => padL + (i / Math.max(1, pointCount - 1)) * plotW;
+    const yAt = (val: number) => padT + plotH - ((val - minY) / spanY) * plotH;
 
     const lines = simResults.map((s, idx) => {
-      const pts = s.points.map((p, i) => {
-        const x = padX + (i / Math.max(1, s.points.length - 1)) * (w - padX * 2);
-        const y = h - padY - (p.value / maxVal) * (h - padY * 2);
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      const coords = s.points.map((p, i) => {
+        const metricVal =
+          chartMetric === "VALUE"
+            ? p.value
+            : p.invested > 0
+              ? ((p.value - p.invested) / p.invested) * 100
+              : 0;
+        return {
+          x: xAt(i),
+          y: yAt(metricVal),
+          value: p.value,
+          invested: p.invested,
+          pct: p.invested > 0 ? ((p.value - p.invested) / p.invested) * 100 : 0,
+          time: p.time,
+        };
       });
+      const last = coords[coords.length - 1];
       return {
         symbol: s.symbol,
         shortCode: s.shortCode,
+        name: s.name,
+        roiPct: s.roiPct,
+        finalValue: s.finalValue,
         color: SERIES_COLORS[idx % SERIES_COLORS.length],
-        polyline: pts.join(" "),
+        coords,
+        polyline: coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" "),
+        endX: last?.x ?? padL + plotW,
+        endY: last?.y ?? padT,
       };
     });
 
-    const basePts = simResults[0].points.map((p, i) => {
-      const x = padX + (i / Math.max(1, simResults[0].points.length - 1)) * (w - padX * 2);
-      const y = h - padY - (p.invested / maxVal) * (h - padY * 2);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    });
+    const investedCoords = basePoints.map((p, i) => ({
+      x: xAt(i),
+      y: yAt(chartMetric === "VALUE" ? p.invested : 0),
+    }));
+    const investedPolyline = investedCoords
+      .map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`)
+      .join(" ");
 
-    const startYr = new Date((simResults[0].points[0]?.time ?? 0) * 1000).getFullYear();
-    const endYr = new Date(
-      (simResults[0].points[simResults[0].points.length - 1]?.time ?? 0) * 1000
-    ).getFullYear();
-
-    return { w, h, lines, investedPolyline: basePts.join(" "), maxVal, startYr, endYr };
-  }, [simResults]);
-
-  // --- TAB 2: Gold Spread & Workmanship Analyzer ---
-  const [goldBudget, setGoldBudget] = useState("100000");
-  const [extraWorkmanshipPct, setExtraWorkmanshipPct] = useState("2");
-
-  const goldAnalysis = useMemo(() => {
-    const budget = Math.max(0, Number(goldBudget) || 0);
-    const extraPct = Math.max(0, Number(extraWorkmanshipPct) || 0);
-
-    return PHYSICAL_GOLD_SYMBOLS.map((cfg) => {
-      const q = quoteMap.get(cfg.symbol);
-      const sell = q ? q.sellTRY : 1;
-      const buy = q ? q.buyTRY : 1;
-      // Extra workmanship applies primarily on crafted jewelry (e.g. 22-ayar bilezik) or user custom addition
-      const effectiveSell = sell * (1 + (cfg.symbol === "BILEZIK22" ? extraPct : extraPct * 0.25) / 100);
-      const units = effectiveSell > 0 ? budget / effectiveSell : 0;
-      const instantLiquidation = units * buy;
-      const instantLoss = Math.max(0, budget - instantLiquidation);
-      const breakEvenPct = instantLiquidation > 0 ? ((budget - instantLiquidation) / instantLiquidation) * 100 : 0;
-      const fineGoldGrams = units * cfg.fineGramsPerUnit;
-
+    const yTicks = [0, 0.25, 0.5, 0.75, 1].map((frac) => {
+      const val = minY + spanY * frac;
       return {
-        symbol: cfg.symbol,
-        name: q?.name ?? cfg.symbol,
-        unit: q?.unit ?? "adet",
-        buyTRY: buy,
-        effectiveSellTRY: effectiveSell,
-        units,
-        instantLoss,
-        breakEvenPct,
-        fineGoldGrams,
+        y: yAt(val),
+        label:
+          chartMetric === "VALUE"
+            ? val <= 0
+              ? "0"
+              : formatCompactMoney(val, currency)
+            : `${val >= 0 ? "+" : ""}%${Math.round(val)}`,
       };
     });
-  }, [goldBudget, extraWorkmanshipPct, quoteMap]);
 
-  // --- TAB 3: Position Size & Risk/Reward Calculator ---
+    const xTickIndices: number[] = [];
+    const tickCount = Math.min(6, pointCount);
+    for (let t = 0; t < tickCount; t++) {
+      xTickIndices.push(Math.round((t / Math.max(1, tickCount - 1)) * (pointCount - 1)));
+    }
+    const xTicks = xTickIndices.map((idx) => {
+      const ts = basePoints[idx]?.time ?? 0;
+      const d = new Date(ts * 1000);
+      return {
+        x: xAt(idx),
+        label: d.toLocaleDateString("tr-TR", { month: "short", year: "2-digit" }),
+      };
+    });
+
+    const startYr = new Date((basePoints[0]?.time ?? 0) * 1000).getFullYear();
+    const endYr = new Date((basePoints[pointCount - 1]?.time ?? 0) * 1000).getFullYear();
+
+    return {
+      w,
+      h,
+      padL,
+      padR,
+      padT,
+      padB,
+      plotW,
+      plotH,
+      pointCount,
+      lines,
+      investedPolyline,
+      yTicks,
+      xTicks,
+      startYr,
+      endYr,
+      basePoints,
+    };
+  }, [simResults, chartMetric, currency]);
+
+  const activeHoverIdx =
+    simChart && hoverIdx !== null
+      ? Math.max(0, Math.min(simChart.pointCount - 1, hoverIdx))
+      : null;
+
+  const hoverDateLabel = useMemo(() => {
+    if (!simChart || activeHoverIdx === null) return null;
+    const ts = simChart.basePoints[activeHoverIdx]?.time ?? 0;
+    return new Date(ts * 1000).toLocaleDateString("tr-TR", {
+      month: "long",
+      year: "numeric",
+    });
+  }, [simChart, activeHoverIdx]);
+
+  // --- TAB 2: Position Size & Risk/Reward Calculator ---
   const [rrAsset, setRrAsset] = useState("GRAMALTIN");
   const [rrCapital, setRrCapital] = useState("250000");
   const [rrRiskPct, setRrRiskPct] = useState("2");
@@ -208,15 +279,13 @@ export default function ToolsStudioPage() {
         <div>
           <h1 className="text-lg font-bold text-ink">Simülasyon & Hesaplama Araçları</h1>
           <p className="text-xs text-ink-muted">
-            Çok yıllık tarihsel verilerle getiri simülasyonu, kuyumcu makas/işçilik analizi ve
-            risk-ödül hesaplayıcı.
+            Çok yıllık tarihsel verilerle getiri simülasyonu ve pozisyon risk-ödül hesaplayıcı.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-1.5">
           {[
             { id: "DCA" as const, label: "Alsaydım Ne Olurdu? (DCA)", icon: TrendingUp },
-            { id: "SPREAD" as const, label: "Makas & İşçilik Analizi", icon: Scale },
             { id: "RISK" as const, label: "Risk / Ödül (R:R)", icon: ShieldAlert },
           ].map((t) => {
             const Icon = t.icon;
@@ -245,7 +314,7 @@ export default function ToolsStudioPage() {
         <div className="space-y-4">
           <div className="fw-card p-4">
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-              <div className="space-y-3 lg:col-span-5">
+              <div className="space-y-3 lg:col-span-4">
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
                     <label className="mb-1 block text-xs text-ink-muted">Yatırım Yöntemi</label>
@@ -301,7 +370,7 @@ export default function ToolsStudioPage() {
 
                 <div>
                   <p className="mb-1.5 text-xs text-ink-muted">
-                    Kıyaslanacak Varlıklar (en fazla 4 adet seçin):
+                    Kıyaslanacak Varlıklar (en fazla 4 adet):
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {[
@@ -352,7 +421,9 @@ export default function ToolsStudioPage() {
                       aria-label="Katalogdan varlık ekle"
                       className="fw-input py-1.5 text-xs"
                     >
-                      <option value="">+ Tüm 113 varlıktan simülasyona ekle...</option>
+                      <option value="">
+                        + Tüm {ASSET_CATALOG.length} varlıktan simülasyona ekle...
+                      </option>
                       {(["METAL", "CRYPTO", "BIST", "US_STOCK", "INDEX_FX"] as const).map((cat) => (
                         <optgroup key={cat} label={CATEGORY_LABELS[cat]}>
                           {ASSET_CATALOG.filter((a) => a.category === cat).map((a) => (
@@ -367,62 +438,228 @@ export default function ToolsStudioPage() {
                 </div>
               </div>
 
-              {/* Multi-Series Equity Curve Chart */}
-              <div className="rounded-md border border-line bg-subtle p-3.5 lg:col-span-7">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 text-xs">
-                  <span className="font-semibold text-ink">
-                    Birikim Değer Eğrisi ({simChart?.startYr ?? ""}–{simChart?.endYr ?? ""})
-                  </span>
-                  <div className="flex flex-wrap items-center gap-3 font-mono text-[10px]">
-                    {simChart?.lines.map((l) => (
-                      <span key={l.symbol} className="inline-flex items-center gap-1 text-ink-muted">
-                        <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: l.color }} />
-                        {l.shortCode}
-                      </span>
-                    ))}
-                    <span className="inline-flex items-center gap-1 text-ink-faint">
-                      <span className="h-0.5 w-3 border-t border-dashed border-ink-faint" />
-                      Anapara
+              {/* Interactive Multi-Series Equity Curve with % Mode, Axes & Crosshair Tooltip */}
+              <div className="flex flex-col rounded-md border border-line bg-subtle p-3.5 lg:col-span-8">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5 text-xs">
+                  <div>
+                    <span className="font-bold text-ink">
+                      Birikim Değer Eğrisi ({simChart?.startYr ?? ""}–{simChart?.endYr ?? ""})
                     </span>
+                    <span className="ml-2 font-mono text-[10px] text-ink-faint">
+                      {hoverDateLabel
+                        ? `Seçili Dönem: ${hoverDateLabel}`
+                        : "Detay için grafik üzerinde gezinin"}
+                    </span>
+                  </div>
+
+                  {/* Toggle: Value vs % ROI */}
+                  <div className="flex items-center rounded-md border border-line bg-panel p-0.5 font-mono text-[10px] font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => setChartMetric("VALUE")}
+                      className={`rounded px-2 py-0.5 transition ${
+                        chartMetric === "VALUE"
+                          ? "bg-accent text-white"
+                          : "text-ink-faint hover:text-ink"
+                      }`}
+                    >
+                      Tutar ({currency})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setChartMetric("PERCENT")}
+                      className={`rounded px-2 py-0.5 transition ${
+                        chartMetric === "PERCENT"
+                          ? "bg-accent text-white"
+                          : "text-ink-faint hover:text-ink"
+                      }`}
+                    >
+                      Getiri (%)
+                    </button>
                   </div>
                 </div>
 
+                {/* Live Readout Strip (shows final OR hovered month value + % for each asset) */}
                 {simChart ? (
-                  <svg
-                    viewBox={`0 0 ${simChart.w} ${simChart.h}`}
-                    className="h-56 w-full"
-                    preserveAspectRatio="none"
-                  >
-                    {[0.25, 0.5, 0.75].map((r) => (
-                      <line
-                        key={r}
-                        x1={0}
-                        y1={simChart.h * r}
-                        x2={simChart.w}
-                        y2={simChart.h * r}
-                        stroke="var(--border-line)"
-                        strokeDasharray="3 3"
-                      />
-                    ))}
-                    <polyline
-                      fill="none"
-                      stroke="var(--text-faint)"
-                      strokeWidth="1.2"
-                      strokeDasharray="5 4"
-                      points={simChart.investedPolyline}
-                    />
-                    {simChart.lines.map((l) => (
+                  <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {simChart.lines.map((l) => {
+                      const pt =
+                        activeHoverIdx !== null
+                          ? l.coords[activeHoverIdx]
+                          : l.coords[l.coords.length - 1];
+                      const pct = pt?.pct ?? l.roiPct;
+                      const val = pt?.value ?? l.finalValue;
+                      return (
+                        <div
+                          key={l.symbol}
+                          className="rounded border border-line bg-panel px-2.5 py-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold text-ink">
+                              <span
+                                className="h-2 w-2 rounded-sm"
+                                style={{ backgroundColor: l.color }}
+                              />
+                              {l.shortCode}
+                            </span>
+                            <span
+                              className={`font-mono text-[11px] font-bold tabular-nums ${
+                                pct >= 0 ? "text-up" : "text-down"
+                              }`}
+                            >
+                              {formatPercent(pct)}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 font-mono text-[11px] font-semibold text-ink-muted tabular-nums">
+                            {formatPrice(val, currency, true)}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : null}
+
+                {simChart ? (
+                  <div className="relative mt-2 flex-1">
+                    <svg
+                      viewBox={`0 0 ${simChart.w} ${simChart.h}`}
+                      className="h-64 w-full select-none"
+                      onMouseLeave={() => setHoverIdx(null)}
+                      onMouseMove={(e) => {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const relX = ((e.clientX - rect.left) / rect.width) * simChart.w;
+                        const norm = (relX - simChart.padL) / Math.max(1, simChart.plotW);
+                        const idx = Math.round(
+                          Math.max(0, Math.min(1, norm)) * (simChart.pointCount - 1)
+                        );
+                        setHoverIdx(idx);
+                      }}
+                    >
+                      {/* Horizontal Y Grid + Labels */}
+                      {simChart.yTicks.map((t, i) => (
+                        <g key={i}>
+                          <line
+                            x1={simChart.padL}
+                            y1={t.y}
+                            x2={simChart.w - simChart.padR}
+                            y2={t.y}
+                            stroke="var(--border-line)"
+                            strokeDasharray="3 3"
+                          />
+                          <text
+                            x={simChart.padL - 8}
+                            y={t.y + 3}
+                            textAnchor="end"
+                            fill="var(--text-faint)"
+                            fontSize="10"
+                            fontFamily="monospace"
+                          >
+                            {t.label}
+                          </text>
+                        </g>
+                      ))}
+
+                      {/* X-Axis Year Labels */}
+                      {simChart.xTicks.map((t, i) => (
+                        <text
+                          key={i}
+                          x={t.x}
+                          y={simChart.h - 8}
+                          textAnchor="middle"
+                          fill="var(--text-faint)"
+                          fontSize="10"
+                          fontFamily="monospace"
+                        >
+                          {t.label}
+                        </text>
+                      ))}
+
+                      {/* Invested Principal / 0% Baseline */}
                       <polyline
-                        key={l.symbol}
                         fill="none"
-                        stroke={l.color}
-                        strokeWidth="2"
-                        points={l.polyline}
+                        stroke="var(--text-faint)"
+                        strokeWidth="1.2"
+                        strokeDasharray="5 4"
+                        points={simChart.investedPolyline}
                       />
-                    ))}
-                  </svg>
+
+                      {/* Asset Equity Curves + End % Labels */}
+                      {simChart.lines.map((l) => (
+                        <g key={l.symbol}>
+                          <polyline
+                            fill="none"
+                            stroke={l.color}
+                            strokeWidth="2.2"
+                            strokeLinejoin="round"
+                            points={l.polyline}
+                          />
+                          <circle cx={l.endX} cy={l.endY} r="3.2" fill={l.color} />
+                          <text
+                            x={l.endX + 6}
+                            y={l.endY + 3}
+                            fill={l.color}
+                            fontSize="10"
+                            fontWeight="700"
+                            fontFamily="monospace"
+                          >
+                            {l.roiPct >= 0 ? "+" : ""}
+                            {Math.round(l.roiPct)}%
+                          </text>
+                        </g>
+                      ))}
+
+                      {/* Interactive Hover Crosshair & Points */}
+                      {activeHoverIdx !== null ? (
+                        <g>
+                          <line
+                            x1={simChart.lines[0].coords[activeHoverIdx].x}
+                            y1={simChart.padT}
+                            x2={simChart.lines[0].coords[activeHoverIdx].x}
+                            y2={simChart.h - simChart.padB}
+                            stroke="var(--accent)"
+                            strokeWidth="1"
+                            strokeDasharray="4 3"
+                          />
+                          {simChart.lines.map((l) => {
+                            const pt = l.coords[activeHoverIdx];
+                            return (
+                              <circle
+                                key={`hv-${l.symbol}`}
+                                cx={pt.x}
+                                cy={pt.y}
+                                r="4.5"
+                                fill={l.color}
+                                stroke="var(--bg-panel)"
+                                strokeWidth="1.8"
+                              />
+                            );
+                          })}
+                        </g>
+                      ) : null}
+                    </svg>
+
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-ink-faint">
+                      <span>
+                        Kesikli çizgi:{" "}
+                        {chartMetric === "VALUE"
+                          ? `Yatırılan Anapara (${formatPrice(
+                              simChart.basePoints[
+                                activeHoverIdx ?? simChart.pointCount - 1
+                              ]?.invested ?? 0,
+                              currency,
+                              true
+                            )})`
+                          : "%0 Başa Baş Çizgisi"}
+                      </span>
+                      <span>
+                        {simMode === "DCA"
+                          ? `${simChart.pointCount} ay düzenli alım`
+                          : "Tek seferlik giriş"}
+                      </span>
+                    </div>
+                  </div>
                 ) : (
-                  <div className="flex h-56 items-center justify-center font-mono text-xs text-ink-faint">
+                  <div className="flex h-64 items-center justify-center font-mono text-xs text-ink-faint">
                     Simülasyon hesaplanıyor...
                   </div>
                 )}
@@ -445,7 +682,8 @@ export default function ToolsStudioPage() {
                     <th className="py-2.5 pl-4">Varlık</th>
                     <th className="px-3 py-2.5 text-right">Toplam Yatırılan</th>
                     <th className="px-3 py-2.5 text-right">Bugünkü Değer</th>
-                    <th className="px-3 py-2.5 text-right">Toplam ROI</th>
+                    <th className="px-3 py-2.5 text-right">Net Kâr / Zarar</th>
+                    <th className="px-3 py-2.5 text-right">Toplam ROI (%)</th>
                     <th className="px-3 py-2.5 text-right">Yıllık CAGR</th>
                     <th className="px-3 py-2.5 text-right">Max Drawdown</th>
                     <th className="py-2.5 pr-4 text-right">Biriken Miktar</th>
@@ -473,7 +711,17 @@ export default function ToolsStudioPage() {
                         {formatPrice(row.finalValue, currency)}
                       </td>
                       <td className="px-3 py-3 text-right font-mono font-semibold tabular-nums">
-                        <span className={row.roiPct >= 0 ? "text-up" : "text-down"}>
+                        <span className={row.profit >= 0 ? "text-up" : "text-down"}>
+                          {row.profit >= 0 ? "+" : ""}
+                          {formatPrice(row.profit, currency)}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 text-right font-mono font-semibold tabular-nums">
+                        <span
+                          className={`rounded px-1.5 py-0.5 ${
+                            row.roiPct >= 0 ? "bg-up-soft text-up" : "bg-down-soft text-down"
+                          }`}
+                        >
                           {formatPercent(row.roiPct)}
                         </span>
                       </td>
@@ -495,105 +743,7 @@ export default function ToolsStudioPage() {
         </div>
       ) : null}
 
-      {/* TAB 2: GOLD SPREAD & BREAK-EVEN ANALYZER */}
-      {activeTab === "SPREAD" ? (
-        <div className="space-y-4">
-          <div className="fw-card grid grid-cols-1 gap-4 p-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-ink-muted">
-                Yatırım Bütçesi (₺ TRY)
-              </label>
-              <input
-                type="number"
-                min="1000"
-                step="1000"
-                value={goldBudget}
-                onChange={(e) => setGoldBudget(e.target.value)}
-                className="fw-input font-mono"
-              />
-            </div>
-            <div>
-              <div className="mb-1 flex items-center justify-between text-xs text-ink-muted">
-                <span>Ek Kuyumcu İşçilik Oranı (22 Ayar / Takı)</span>
-                <strong className="font-mono text-accent">%{extraWorkmanshipPct}</strong>
-              </div>
-              <input
-                type="range"
-                min="0"
-                max="15"
-                step="0.5"
-                value={extraWorkmanshipPct}
-                onChange={(e) => setExtraWorkmanshipPct(e.target.value)}
-                className="mt-2 w-full accent-[var(--accent)]"
-              />
-            </div>
-          </div>
-
-          <div className="fw-card overflow-hidden">
-            <div className="border-b border-line p-4">
-              <h2 className="text-sm font-bold text-ink">
-                Fiziki Altın Türleri Makas, Has Altın ve Başa Baş (Break-Even) Karşılaştırması
-              </h2>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                Aynı bütçeyle bugün alıp hemen satsanız oluşacak anlık makas kaybı ve kâra geçmek
-                için gereken minimum fiyat artışı.
-              </p>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[680px] text-left text-xs">
-                <thead>
-                  <tr className="border-b border-line bg-subtle/60 font-mono text-[10px] uppercase tracking-wider text-ink-faint">
-                    <th className="py-2.5 pl-4">Altın Türü</th>
-                    <th className="px-3 py-2.5 text-right">Satış (İşçilikli)</th>
-                    <th className="px-3 py-2.5 text-right">Geri Alış</th>
-                    <th className="px-3 py-2.5 text-right">Alınan Miktar</th>
-                    <th className="px-3 py-2.5 text-right">Has Altın (24A)</th>
-                    <th className="px-3 py-2.5 text-right">Anlık Makas Kaybı</th>
-                    <th className="py-2.5 pr-4 text-right">Başa Baş Eşiği</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {goldAnalysis.map((row) => (
-                    <tr key={row.symbol} className="hover:bg-elevated/60">
-                      <td className="py-3 pl-4 font-semibold text-ink">{row.name}</td>
-                      <td className="px-3 py-3 text-right font-mono text-ink tabular-nums">
-                        {formatPrice(row.effectiveSellTRY, "TRY")}
-                      </td>
-                      <td className="px-3 py-3 text-right font-mono text-ink-muted tabular-nums">
-                        {formatPrice(row.buyTRY, "TRY")}
-                      </td>
-                      <td className="px-3 py-3 text-right font-mono text-ink tabular-nums">
-                        {formatNumber(row.units, 2)} {row.unit}
-                      </td>
-                      <td className="px-3 py-3 text-right font-mono font-semibold text-ink tabular-nums">
-                        {formatNumber(row.fineGoldGrams, 2)} gr
-                      </td>
-                      <td className="px-3 py-3 text-right font-mono text-down tabular-nums">
-                        -{formatPrice(row.instantLoss, "TRY")}
-                      </td>
-                      <td className="py-3 pr-4 text-right">
-                        <span
-                          className={`inline-block rounded px-2 py-0.5 font-mono text-[11px] font-bold ${
-                            row.breakEvenPct <= 1.2
-                              ? "bg-up-soft text-up"
-                              : row.breakEvenPct <= 3
-                                ? "bg-accent-soft text-accent"
-                                : "bg-down-soft text-down"
-                          }`}
-                        >
-                          +%{formatNumber(row.breakEvenPct, 2)}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {/* TAB 3: POSITION SIZE & RISK/REWARD CALCULATOR */}
+      {/* TAB 2: POSITION SIZE & RISK/REWARD CALCULATOR */}
       {activeTab === "RISK" ? (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <div className="fw-card space-y-3.5 p-4 lg:col-span-5">

@@ -7,14 +7,17 @@ import {
   ArrowUpRight,
   BellPlus,
   CandlestickChart,
+  Flame,
+  Layers,
   RefreshCw,
   Search,
   Star,
+  TrendingUp,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { FearGreedGauge } from "@/components/FearGreedGauge";
 import { Sparkline } from "@/components/Sparkline";
-import { AssetCategory, CATEGORY_LABELS } from "@/lib/assets";
+import { ASSET_CATALOG, AssetCategory, CATEGORY_LABELS } from "@/lib/assets";
 import {
   formatCompactMoney,
   formatNumber,
@@ -277,20 +280,184 @@ export function MarketsDashboard() {
     setTimeout(() => setIsRefreshing(false), 400);
   };
 
-  const totalCount = snapshot?.quotes.length ?? 113;
+  const catalogCategoryCounts = useMemo(() => {
+    const counts: Record<AssetCategory, number> = {
+      METAL: 0,
+      CRYPTO: 0,
+      BIST: 0,
+      US_STOCK: 0,
+      INDEX_FX: 0,
+    };
+    for (const a of ASSET_CATALOG) {
+      counts[a.category] = (counts[a.category] ?? 0) + 1;
+    }
+    return counts;
+  }, []);
+
+  const marketBreadth = useMemo(() => {
+    const list = snapshot?.quotes ?? [];
+    if (list.length === 0) return null;
+    let upCount = 0;
+    let downCount = 0;
+    let sumPct = 0;
+    let totalVol = 0;
+    const sectorStats = new Map<string, { sum: number; count: number }>();
+
+    for (const q of list) {
+      if (q.changePct24h >= 0) upCount++;
+      else downCount++;
+      sumPct += q.changePct24h;
+      totalVol += currency === "TRY" ? q.volume24hTRY : q.volume24hUSD;
+      const cur = sectorStats.get(q.sector) ?? { sum: 0, count: 0 };
+      cur.sum += q.changePct24h;
+      cur.count += 1;
+      sectorStats.set(q.sector, cur);
+    }
+
+    let topSector: { name: string; avg: number; count: number } | null = null;
+    for (const [name, stat] of sectorStats.entries()) {
+      if (stat.count < 2) continue;
+      const avg = stat.sum / stat.count;
+      if (!topSector || avg > topSector.avg) {
+        topSector = { name, avg, count: stat.count };
+      }
+    }
+
+    const total = list.length;
+    const upPct = Math.round((upCount / total) * 100);
+    const downPct = 100 - upPct;
+
+    return {
+      total,
+      upCount,
+      downCount,
+      upPct,
+      downPct,
+      avgChange: sumPct / total,
+      totalVol,
+      topSector,
+      liveCount: snapshot?.liveCount ?? 0,
+    };
+  }, [snapshot, currency]);
+
+  const totalCount = snapshot?.quotes.length ?? ASSET_CATALOG.length;
 
   const tabs: Array<{ id: FilterTab; label: string }> = [
     { id: "ALL", label: `Tümü (${totalCount})` },
     { id: "FAVORITES", label: `İzleme (${watchlist.length})` },
-    { id: "METAL", label: `${CATEGORY_LABELS.METAL} (${categoryCounts.METAL || 17})` },
-    { id: "CRYPTO", label: `${CATEGORY_LABELS.CRYPTO} (${categoryCounts.CRYPTO || 30})` },
-    { id: "BIST", label: `${CATEGORY_LABELS.BIST} (${categoryCounts.BIST || 30})` },
-    { id: "US_STOCK", label: `${CATEGORY_LABELS.US_STOCK} (${categoryCounts.US_STOCK || 26})` },
-    { id: "INDEX_FX", label: `${CATEGORY_LABELS.INDEX_FX} (${categoryCounts.INDEX_FX || 10})` },
+    { id: "METAL", label: `${CATEGORY_LABELS.METAL} (${categoryCounts.METAL || catalogCategoryCounts.METAL})` },
+    { id: "CRYPTO", label: `${CATEGORY_LABELS.CRYPTO} (${categoryCounts.CRYPTO || catalogCategoryCounts.CRYPTO})` },
+    { id: "BIST", label: `${CATEGORY_LABELS.BIST} (${categoryCounts.BIST || catalogCategoryCounts.BIST})` },
+    { id: "US_STOCK", label: `${CATEGORY_LABELS.US_STOCK} (${categoryCounts.US_STOCK || catalogCategoryCounts.US_STOCK})` },
+    { id: "INDEX_FX", label: `${CATEGORY_LABELS.INDEX_FX} (${categoryCounts.INDEX_FX || catalogCategoryCounts.INDEX_FX})` },
   ];
 
   return (
     <div className="space-y-4">
+      {/* Row 0: Live Market Breadth Strip (Canlı Piyasa Genişliği) */}
+      <section className="fw-card grid grid-cols-1 divide-y divide-line sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-12 lg:divide-x">
+        <div className="flex flex-col justify-center gap-1.5 px-4 py-3 lg:col-span-5">
+          <div className="flex items-center justify-between text-[10px] font-mono">
+            <span className="flex items-center gap-1.5 font-semibold uppercase tracking-wider text-ink-faint">
+              <TrendingUp className="h-3.5 w-3.5 text-accent" />
+              Piyasa Genişliği
+            </span>
+            <Link
+              href="/analiz"
+              className="font-semibold text-accent hover:text-accent-hover"
+            >
+              Isı Haritası →
+            </Link>
+          </div>
+          {marketBreadth ? (
+            <>
+              <div className="flex h-2 w-full overflow-hidden rounded-full bg-subtle">
+                <div
+                  className="bg-up transition-all duration-500"
+                  style={{ width: `${marketBreadth.upPct}%` }}
+                />
+                <div
+                  className="bg-down transition-all duration-500"
+                  style={{ width: `${marketBreadth.downPct}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
+                <span className="font-semibold text-up">
+                  ▲ {marketBreadth.upCount} Yükselen (%{marketBreadth.upPct})
+                </span>
+                <span className="font-semibold text-down">
+                  ▼ {marketBreadth.downCount} Düşen (%{marketBreadth.downPct})
+                </span>
+              </div>
+            </>
+          ) : (
+            <div className="h-6 animate-pulse rounded bg-subtle" />
+          )}
+        </div>
+
+        <div className="flex flex-col justify-center px-4 py-3 lg:col-span-3">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-faint">
+            Toplam 24s Hacim
+          </p>
+          <div className="mt-1 flex items-baseline gap-2 font-mono tabular-nums">
+            <span className="text-base font-bold text-ink">
+              {marketBreadth ? formatCompactMoney(marketBreadth.totalVol, currency) : "—"}
+            </span>
+            {marketBreadth ? (
+              <span
+                className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                  marketBreadth.avgChange >= 0
+                    ? "bg-up-soft text-up"
+                    : "bg-down-soft text-down"
+                }`}
+              >
+                Ort. {formatPercent(marketBreadth.avgChange)}
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-center px-4 py-3 lg:col-span-2">
+          <p className="flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-faint">
+            <Flame className="h-3 w-3 text-accent" />
+            Lider Sektör
+          </p>
+          {marketBreadth?.topSector ? (
+            <div className="mt-1 min-w-0">
+              <p className="truncate text-xs font-bold text-ink" title={marketBreadth.topSector.name}>
+                {marketBreadth.topSector.name}
+              </p>
+              <p
+                className={`font-mono text-[11px] font-semibold tabular-nums ${
+                  marketBreadth.topSector.avg >= 0 ? "text-up" : "text-down"
+                }`}
+              >
+                {formatPercent(marketBreadth.topSector.avg)}{" "}
+                <span className="text-[10px] font-normal text-ink-faint">
+                  ({marketBreadth.topSector.count} varlık)
+                </span>
+              </p>
+            </div>
+          ) : (
+            <p className="mt-1 font-mono text-xs text-ink-faint">—</p>
+          )}
+        </div>
+
+        <div className="flex flex-col justify-center px-4 py-3 lg:col-span-2">
+          <p className="flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-faint">
+            <Layers className="h-3 w-3 text-accent" />
+            Aktif Evren
+          </p>
+          <div className="mt-1 flex items-baseline justify-between gap-2 font-mono tabular-nums">
+            <span className="text-base font-bold text-ink">{totalCount}</span>
+            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-up">
+              <span className="h-1.5 w-1.5 rounded-full bg-up" />
+              {marketBreadth?.liveCount ?? 0} canlı
+            </span>
+          </div>
+        </div>
+      </section>
+
       {/* Row 1: Featured Live Chart Spotlight (8) + Top Movers (4) — Pure Data, No SaaS Hero */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         {/* Featured Live Asset Panel */}
@@ -927,7 +1094,7 @@ export function MarketsDashboard() {
                 {macroPreview.news.slice(0, 4).map((item) => (
                   <Link
                     key={item.id}
-                    href="/makro"
+                    href={`/makro?haber=${encodeURIComponent(item.id)}`}
                     className="block py-2.5 transition hover:opacity-85"
                   >
                     <div className="flex items-center justify-between text-[10px] text-ink-faint">
