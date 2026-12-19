@@ -1,5 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
 
+async function pickGroqModel(apiKey: string): Promise<string> {
+  try {
+    const res = await fetch("https://api.groq.com/openai/v1/models", {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const models: Array<{ id: string }> = Array.isArray(data?.data) ? data.data : [];
+      const chatModels = models
+        .map((m) => m.id)
+        .filter(
+          (id) =>
+            !id.includes("whisper") &&
+            !id.includes("guard") &&
+            !id.includes("tts") &&
+            !id.includes("orpheus")
+        );
+      const preferred =
+        chatModels.find((id) => id.includes("llama-3.3")) ??
+        chatModels.find((id) => id.includes("llama-3.1")) ??
+        chatModels.find((id) => id.includes("llama")) ??
+        chatModels.find((id) => id.includes("qwen")) ??
+        chatModels[0];
+      if (preferred) return preferred;
+    }
+  } catch {}
+  return "llama-3.3-70b-versatile";
+}
+
 export async function POST(req: NextRequest) {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) {
@@ -18,6 +47,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Soru boş olamaz." }, { status: 400 });
     }
 
+    const model = await pickGroqModel(apiKey);
+
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -25,7 +56,7 @@ export async function POST(req: NextRequest) {
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        model: "llama-3.1-8b-instant",
+        model,
         temperature: 0.4,
         max_tokens: 350,
         messages: [
@@ -58,7 +89,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Boş yanıt." }, { status: 502 });
     }
 
-    return NextResponse.json({ text });
+    return NextResponse.json({ text, model });
   } catch {
     return NextResponse.json({ error: "Sunucu hatası." }, { status: 500 });
   }
