@@ -9,19 +9,20 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        navy: {
-          950: "#050914",
-          900: "#091021",
-          850: "#0d162c",
-          800: "#111c36",
-          700: "#1a2849",
-          600: "#243761",
+        carbon: {
+          950: "#090b0f",
+          900: "#0f1218",
+          850: "#141922",
+          800: "#1a202c",
+          700: "#262f3f",
+          600: "#344055",
         },
-        gold: {
-          300: "#f8e094",
-          400: "#f1c85b",
-          500: "#dfb040",
-          600: "#b88924",
+        brand: {
+          300: "#67e8f9",
+          400: "#22d3ee",
+          500: "#06b6d4",
+          600: "#2962ff",
+          700: "#1d4ed8",
         },
       },
       fontFamily: {
@@ -29,8 +30,8 @@ const config: Config = {
         mono: ["var(--font-jetbrains-mono)", "ui-monospace", "monospace"],
       },
       boxShadow: {
-        gold: "0 0 24px -6px rgba(241, 200, 91, 0.25)",
-        card: "0 10px 30px -12px rgba(0, 0, 0, 0.55)",
+        brand: "0 0 22px -6px rgba(34, 211, 238, 0.32)",
+        card: "0 12px 30px -14px rgba(0, 0, 0, 0.72)",
       },
     },
   },

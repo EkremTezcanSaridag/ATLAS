@@ -34,7 +34,7 @@ export function Sparkline({
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
 
-  const stroke = positive ? "#34d399" : "#fb7185";
+  const stroke = positive ? "#00c087" : "#f6465d";
   const areaPoints = `${pad},${height - pad} ${points.join(" ")} ${width - pad},${height - pad}`;
 
   return (
@@ -45,11 +45,14 @@ export function Sparkline({
       className="overflow-visible"
       aria-hidden="true"
     >
-      <polygon points={areaPoints} fill={positive ? "rgba(52,211,153,0.12)" : "rgba(251,113,133,0.12)"} />
+      <polygon
+        points={areaPoints}
+        fill={positive ? "rgba(0,192,135,0.14)" : "rgba(246,70,93,0.14)"}
+      />
       <polyline
         fill="none"
         stroke={stroke}
-        strokeWidth="1.75"
+        strokeWidth="1.7"
         strokeLinecap="round"
         strokeLinejoin="round"
         points={points.join(" ")}

@@ -37,7 +37,7 @@ export interface ToastItem {
   id: string;
   title: string;
   message: string;
-  variant: "gold" | "success" | "error" | "info";
+  variant: "brand" | "success" | "error" | "info";
 }
 
 interface AppContextValue {
@@ -89,7 +89,7 @@ function playAlertChime() {
     osc.start();
     osc.stop(ctx.currentTime + 0.46);
   } catch {
-    // Ignore autoplay restriction errors
+    // Ignore autoplay restrictions
   }
 }
 
@@ -182,7 +182,7 @@ export function AppProvider({
         setSnapshot(data);
       }
     } catch {
-      // ignore transient errors
+      // ignore
     } finally {
       setIsLoadingMarkets(false);
     }
@@ -250,7 +250,7 @@ export function AppProvider({
               pushToast({
                 title: `Fiyat Alarmı Tetiklendi • ${quote.shortCode}`,
                 message: msg,
-                variant: "gold",
+                variant: "brand",
               });
               if (soundEnabled) playAlertChime();
               if (
@@ -283,7 +283,6 @@ export function AppProvider({
         return;
       }
 
-      // Optimistic toggle
       setWatchlist((prev) =>
         prev.includes(symbol) ? prev.filter((s) => s !== symbol) : [...prev, symbol]
       );
@@ -372,17 +371,17 @@ export function AppProvider({
       <div className="pointer-events-none fixed bottom-5 right-5 z-50 flex w-full max-w-sm flex-col gap-2.5 px-3 sm:px-0">
         {toasts.map((toast) => {
           const border =
-            toast.variant === "gold"
-              ? "border-gold-400/70 bg-navy-900/95 shadow-gold"
+            toast.variant === "brand"
+              ? "border-brand-400/80 bg-carbon-900/95 shadow-brand"
               : toast.variant === "success"
-                ? "border-emerald-500/60 bg-navy-900/95"
+                ? "border-emerald-500/70 bg-carbon-900/95"
                 : toast.variant === "error"
-                  ? "border-rose-500/60 bg-navy-900/95"
-                  : "border-navy-600 bg-navy-900/95";
+                  ? "border-rose-500/70 bg-carbon-900/95"
+                  : "border-carbon-600 bg-carbon-900/95";
 
           const titleColor =
-            toast.variant === "gold"
-              ? "text-gold-300"
+            toast.variant === "brand"
+              ? "text-brand-300"
               : toast.variant === "success"
                 ? "text-emerald-400"
                 : toast.variant === "error"
@@ -392,21 +391,21 @@ export function AppProvider({
           return (
             <div
               key={toast.id}
-              className={`pointer-events-auto rounded-xl border p-3.5 backdrop-blur-md transition ${border}`}
+              className={`pointer-events-auto rounded-lg border p-3.5 backdrop-blur-md transition ${border}`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className={`text-xs font-bold uppercase tracking-wide ${titleColor}`}>
                     {toast.title}
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-200">
+                  <p className="mt-1 text-xs leading-relaxed text-zinc-200">
                     {toast.message}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => dismissToast(toast.id)}
-                  className="rounded-md px-1.5 py-0.5 text-xs text-slate-400 hover:bg-navy-800 hover:text-white"
+                  className="rounded px-1.5 py-0.5 text-xs text-zinc-400 hover:bg-carbon-800 hover:text-white"
                   aria-label="Bildirimi kapat"
                 >
                   ✕

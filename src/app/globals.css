@@ -9,8 +9,8 @@
 
 html,
 body {
-  background-color: #050914;
-  color: #e6ecf8;
+  background-color: #090b0f;
+  color: #e5e7eb;
   font-family: var(--font-inter);
   min-height: 100%;
   overflow-x: hidden;
@@ -18,31 +18,31 @@ body {
 
 body {
   background-image:
-    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(241, 200, 91, 0.08), transparent),
-    radial-gradient(ellipse 60% 40% at 95% 15%, rgba(16, 185, 129, 0.05), transparent);
+    radial-gradient(ellipse 75% 40% at 50% -18%, rgba(41, 98, 255, 0.12), transparent),
+    radial-gradient(ellipse 50% 35% at 100% 0%, rgba(6, 182, 212, 0.08), transparent);
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Custom subtle scrollbars */
+/* Crisp dark terminal scrollbars */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #070d1c;
+  background: #0b0e13;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1f3058;
-  border-radius: 9999px;
+  background: #273041;
+  border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #dfb040;
+  background: #22d3ee;
 }
 
 /* Marquee animation for live ticker */
@@ -67,22 +67,22 @@ body {
 
 @layer components {
   .fw-card {
-    @apply rounded-2xl border border-navy-700/80 bg-navy-900/90 shadow-card backdrop-blur-md;
+    @apply rounded-xl border border-carbon-700/80 bg-carbon-900/95 shadow-card;
   }
 
   .fw-card-hover {
-    @apply rounded-2xl border border-navy-700/80 bg-navy-900/90 shadow-card backdrop-blur-md transition-colors hover:border-gold-500/45;
+    @apply rounded-xl border border-carbon-700/80 bg-carbon-900/95 shadow-card transition-colors hover:border-brand-400/50;
   }
 
-  .fw-btn-gold {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-gold-300 via-gold-400 to-gold-500 px-4 py-2.5 text-sm font-semibold text-navy-950 shadow-gold transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50;
+  .fw-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-brand-600 to-brand-500 px-4 py-2 text-sm font-semibold text-white shadow-brand transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .fw-btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-navy-700 bg-navy-850/90 px-3.5 py-2 text-sm font-medium text-slate-200 transition hover:border-gold-500/40 hover:text-gold-300 disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-carbon-700 bg-carbon-850 px-3.5 py-2 text-sm font-medium text-zinc-200 transition hover:border-brand-400/50 hover:text-brand-300 disabled:opacity-50;
   }
 
   .fw-input {
-    @apply w-full rounded-xl border border-navy-700 bg-navy-950/90 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 outline-none transition focus:border-gold-400/70 focus:ring-1 focus:ring-gold-400/40;
+    @apply w-full rounded-lg border border-carbon-700 bg-carbon-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 outline-none transition focus:border-brand-400 focus:ring-1 focus:ring-brand-400/35;
   }
 }

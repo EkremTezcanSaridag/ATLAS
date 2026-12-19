@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogIn, Sparkles } from "lucide-react";
+import { LogIn, Terminal } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 
 export default function LoginPage() {
@@ -49,18 +49,18 @@ export default function LoginPage() {
     <div className="mx-auto flex max-w-md flex-col justify-center py-10">
       <div className="fw-card p-6 sm:p-8">
         <div className="mb-6 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-gold-400/50 bg-gold-400/15 shadow-gold">
-            <LogIn className="h-6 w-6 text-gold-300" />
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-brand-400/40 bg-brand-600/20 shadow-brand">
+            <LogIn className="h-6 w-6 text-brand-300" />
           </div>
           <h1 className="mt-4 text-2xl font-bold text-white">FinWick&apos;e Giriş Yap</h1>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-zinc-400">
             Portföyünüz, fiyat alarmlarınız ve kayıtlı grafik çizimleriniz hesabınızla eşitlenir.
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-300">
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
               E-posta Adresi
             </label>
             <input
@@ -74,7 +74,7 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-300">
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
               Şifre
             </label>
             <input
@@ -88,20 +88,20 @@ export default function LoginPage() {
           </div>
 
           {error ? (
-            <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300">
+            <div className="rounded-lg border border-[#f6465d]/40 bg-[#f6465d]/10 px-3.5 py-2.5 text-xs text-rose-300">
               {error}
             </div>
           ) : null}
 
-          <button type="submit" disabled={loading} className="fw-btn-gold w-full">
+          <button type="submit" disabled={loading} className="fw-btn-primary w-full">
             {loading ? "Giriş yapılıyor..." : "Giriş Yap"}
           </button>
         </form>
 
         <div className="my-5 flex items-center gap-3">
-          <div className="h-px flex-1 bg-navy-800" />
-          <span className="text-[11px] text-slate-500">veya hızlı inceleme</span>
-          <div className="h-px flex-1 bg-navy-800" />
+          <div className="h-px flex-1 bg-carbon-800" />
+          <span className="text-[11px] text-zinc-500">veya hızlı inceleme</span>
+          <div className="h-px flex-1 bg-carbon-800" />
         </div>
 
         <button
@@ -118,13 +118,13 @@ export default function LoginPage() {
           disabled={loading}
           className="fw-btn-ghost w-full"
         >
-          <Sparkles className="h-4 w-4 text-gold-400" />
+          <Terminal className="h-4 w-4 text-brand-400" />
           <span>Demo Hesabıyla Giriş Yap (demo@finwick.app)</span>
         </button>
 
-        <p className="mt-6 text-center text-xs text-slate-400">
+        <p className="mt-6 text-center text-xs text-zinc-400">
           Henüz hesabınız yok mu?{" "}
-          <Link href="/kayit" className="font-semibold text-gold-400 hover:text-gold-300">
+          <Link href="/kayit" className="font-semibold text-brand-400 hover:text-brand-300">
             Ücretsiz Kayıt Ol
           </Link>
         </p>

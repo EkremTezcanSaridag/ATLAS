@@ -50,18 +50,18 @@ export default function RegisterPage() {
     <div className="mx-auto flex max-w-md flex-col justify-center py-10">
       <div className="fw-card p-6 sm:p-8">
         <div className="mb-6 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-gold-400/50 bg-gold-400/15 shadow-gold">
-            <UserPlus className="h-6 w-6 text-gold-300" />
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-brand-400/40 bg-brand-600/20 shadow-brand">
+            <UserPlus className="h-6 w-6 text-brand-300" />
           </div>
           <h1 className="mt-4 text-2xl font-bold text-white">Yeni Hesap Oluştur</h1>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-zinc-400">
             Tüm piyasa verileri, çizim araçları, portföy ve fiyat alarmlarına ücretsiz erişin.
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-300">
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
               Ad Soyad
             </label>
             <input
@@ -76,7 +76,7 @@ export default function RegisterPage() {
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-300">
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
               E-posta Adresi
             </label>
             <input
@@ -90,7 +90,7 @@ export default function RegisterPage() {
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-300">
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
               Şifre (en az 6 karakter)
             </label>
             <input
@@ -105,19 +105,19 @@ export default function RegisterPage() {
           </div>
 
           {error ? (
-            <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300">
+            <div className="rounded-lg border border-[#f6465d]/40 bg-[#f6465d]/10 px-3.5 py-2.5 text-xs text-rose-300">
               {error}
             </div>
           ) : null}
 
-          <button type="submit" disabled={loading} className="fw-btn-gold w-full">
+          <button type="submit" disabled={loading} className="fw-btn-primary w-full">
             {loading ? "Hesap oluşturuluyor..." : "Kayıt Ol ve Başla"}
           </button>
         </form>
 
-        <p className="mt-6 text-center text-xs text-slate-400">
+        <p className="mt-6 text-center text-xs text-zinc-400">
           Zaten hesabınız var mı?{" "}
-          <Link href="/giris" className="font-semibold text-gold-400 hover:text-gold-300">
+          <Link href="/giris" className="font-semibold text-brand-400 hover:text-brand-300">
             Giriş Yap
           </Link>
         </p>

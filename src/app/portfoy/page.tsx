@@ -9,8 +9,8 @@ import {
   Lock,
   PieChart,
   PlusCircle,
-  Sparkles,
   Target,
+  Terminal,
   Trash2,
   TrendingDown,
   TrendingUp,
@@ -57,9 +57,9 @@ interface GoalRow {
 }
 
 const CAT_COLORS: Record<AssetCategory, string> = {
-  METAL: "bg-gold-400",
-  CRYPTO: "bg-violet-400",
-  BIST: "bg-sky-400",
+  METAL: "bg-cyan-400",
+  CRYPTO: "bg-indigo-400",
+  BIST: "bg-blue-500",
   US_STOCK: "bg-emerald-400",
 };
 
@@ -72,7 +72,6 @@ export default function PortfolioPage() {
   const [goals, setGoals] = useState<GoalRow[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Add Position Form
   const [symbol, setSymbol] = useState("GRAMALTIN");
   const [quantity, setQuantity] = useState("5");
   const [avgCost, setAvgCost] = useState("");
@@ -80,7 +79,6 @@ export default function PortfolioPage() {
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  // Add Goal Form
   const [goalTitle, setGoalTitle] = useState("");
   const [goalSymbol, setGoalSymbol] = useState("GRAMALTIN");
   const [goalAmount, setGoalAmount] = useState("50");
@@ -111,11 +109,9 @@ export default function PortfolioPage() {
 
   const usdTry = snapshot?.fx.usdTry ?? 42.85;
 
-  // Enrich each position with live market valuation in active display currency
   const enrichedItems = useMemo(() => {
     return items.map((item) => {
       const q = quoteMap.get(item.symbol);
-      // Use buyback price for metals/realistic exit value
       const unitMarketTRY = q ? q.buyTRY : item.costCurrency === "TRY" ? item.avgCost : item.avgCost * usdTry;
       const unitMarketUSD = q ? q.buyUSD : item.costCurrency === "USD" ? item.avgCost : item.avgCost / usdTry;
 
@@ -252,16 +248,15 @@ export default function PortfolioPage() {
     await loadPortfolio();
   };
 
-  // Auth Gate when guest visits Portfolio
   if (!user) {
     return (
       <div className="mx-auto max-w-xl py-12">
         <div className="fw-card p-8 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-gold-400/50 bg-gold-400/15 shadow-gold">
-            <Lock className="h-7 w-7 text-gold-300" />
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl border border-brand-400/40 bg-brand-600/15 shadow-brand">
+            <Lock className="h-7 w-7 text-brand-400" />
           </div>
           <h1 className="mt-4 text-2xl font-bold text-white">Kişisel Portföy Takibi</h1>
-          <p className="mt-2 text-sm text-slate-400">
+          <p className="mt-2 text-sm text-zinc-400">
             Altın, kripto, BIST ve ABD hisselerinizi tek portföyde takip etmek, anlık kâr/zarar
             analizi yapmak ve birikim hedefleri oluşturmak için hesabınıza giriş yapın.
           </p>
@@ -272,9 +267,9 @@ export default function PortfolioPage() {
                 const ok = await loginAsDemo();
                 if (ok) router.refresh();
               }}
-              className="fw-btn-gold"
+              className="fw-btn-primary"
             >
-              <Sparkles className="h-4 w-4" />
+              <Terminal className="h-4 w-4" />
               <span>Demo Hesabıyla İncele</span>
             </button>
             <Link href="/giris" className="fw-btn-ghost">
@@ -290,15 +285,14 @@ export default function PortfolioPage() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
+    <div className="space-y-5">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <div className="flex items-center gap-2">
-            <Briefcase className="h-5 w-5 text-gold-400" />
+            <Briefcase className="h-5 w-5 text-brand-400" />
             <h1 className="text-2xl font-bold text-white">Portföyüm</h1>
           </div>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-zinc-400">
             Tüm varlıklarınız güncel piyasa geri alış fiyatlarıyla anlık değerlenir ve SQLite
             veritabanında saklanır.
           </p>
@@ -306,13 +300,15 @@ export default function PortfolioPage() {
       </div>
 
       {/* Summary KPI Row */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
         <div className="fw-card p-5">
-          <p className="text-xs font-medium text-slate-400">Toplam Portföy Değeri</p>
-          <p className="mt-2 font-mono text-2xl font-bold text-gold-300 tabular-nums">
+          <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+            Toplam Portföy Değeri
+          </p>
+          <p className="mt-2 font-mono text-2xl font-bold text-brand-300 tabular-nums">
             {formatPrice(summary.totalValue, currency)}
           </p>
-          <p className="mt-1 font-mono text-[11px] text-slate-500">
+          <p className="mt-1 font-mono text-[11px] text-zinc-500">
             {currency === "TRY"
               ? `≈ ${formatPrice(summary.totalValue / usdTry, "USD")}`
               : `≈ ${formatPrice(summary.totalValue * usdTry, "TRY")}`}
@@ -320,18 +316,22 @@ export default function PortfolioPage() {
         </div>
 
         <div className="fw-card p-5">
-          <p className="text-xs font-medium text-slate-400">Toplam Maliyet</p>
+          <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+            Toplam Maliyet
+          </p>
           <p className="mt-2 font-mono text-2xl font-bold text-white tabular-nums">
             {formatPrice(summary.totalCost, currency)}
           </p>
-          <p className="mt-1 text-[11px] text-slate-500">Ağırlıklı ortalama alış maliyeti</p>
+          <p className="mt-1 text-[11px] text-zinc-500">Ağırlıklı ortalama alış maliyeti</p>
         </div>
 
         <div className="fw-card p-5">
-          <p className="text-xs font-medium text-slate-400">Net Kâr / Zarar</p>
+          <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+            Net Kâr / Zarar
+          </p>
           <p
             className={`mt-2 font-mono text-2xl font-bold tabular-nums ${
-              summary.totalPnl >= 0 ? "text-emerald-400" : "text-rose-400"
+              summary.totalPnl >= 0 ? "text-[#00c087]" : "text-[#f6465d]"
             }`}
           >
             {summary.totalPnl >= 0 ? "+" : ""}
@@ -339,7 +339,7 @@ export default function PortfolioPage() {
           </p>
           <span
             className={`mt-1 inline-flex items-center gap-1 font-mono text-xs font-semibold ${
-              summary.totalPnl >= 0 ? "text-emerald-400" : "text-rose-400"
+              summary.totalPnl >= 0 ? "text-[#00c087]" : "text-[#f6465d]"
             }`}
           >
             {summary.totalPnl >= 0 ? (
@@ -353,11 +353,12 @@ export default function PortfolioPage() {
 
         <div className="fw-card p-5">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium text-slate-400">Varlık Dağılımı</p>
-            <PieChart className="h-4 w-4 text-gold-400" />
+            <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+              Varlık Dağılımı
+            </p>
+            <PieChart className="h-4 w-4 text-brand-400" />
           </div>
-          {/* Stacked Allocation Bar */}
-          <div className="mt-3 flex h-3 w-full overflow-hidden rounded-full bg-navy-950">
+          <div className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-carbon-950">
             {(["METAL", "CRYPTO", "BIST", "US_STOCK"] as AssetCategory[]).map((cat) => {
               const pct =
                 summary.totalValue > 0 ? (summary.byCategory[cat] / summary.totalValue) * 100 : 0;
@@ -372,13 +373,13 @@ export default function PortfolioPage() {
               );
             })}
           </div>
-          <div className="mt-2.5 grid grid-cols-2 gap-1 text-[10px] text-slate-400">
+          <div className="mt-2.5 grid grid-cols-2 gap-1 font-mono text-[10px] text-zinc-400">
             {(["METAL", "CRYPTO", "BIST", "US_STOCK"] as AssetCategory[]).map((cat) => {
               const pct =
                 summary.totalValue > 0 ? (summary.byCategory[cat] / summary.totalValue) * 100 : 0;
               return (
                 <div key={cat} className="flex items-center gap-1.5">
-                  <span className={`h-2 w-2 rounded-full ${CAT_COLORS[cat]}`} />
+                  <span className={`h-2 w-2 rounded-sm ${CAT_COLORS[cat]}`} />
                   <span className="truncate">
                     {CATEGORY_LABELS[cat].split(" ")[0]} %{pct.toFixed(0)}
                   </span>
@@ -389,19 +390,18 @@ export default function PortfolioPage() {
         </div>
       </section>
 
-      {/* Main Content: Add Form + Positions Table */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        {/* Left: Add Position + Savings Goals */}
-        <div className="space-y-6 xl:col-span-4">
+      {/* Main Content */}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <div className="space-y-5 xl:col-span-4">
           <form onSubmit={handleAddPosition} className="fw-card p-5">
             <div className="flex items-center gap-2">
-              <PlusCircle className="h-4 w-4 text-gold-400" />
-              <h2 className="text-base font-bold text-white">Portföye Varlık Ekle</h2>
+              <PlusCircle className="h-4 w-4 text-brand-400" />
+              <h2 className="text-sm font-bold text-white">Portföye Varlık Ekle</h2>
             </div>
 
             <div className="mt-4 space-y-3">
               <div>
-                <label className="mb-1 block text-xs text-slate-400">Varlık</label>
+                <label className="mb-1 block text-xs text-zinc-400">Varlık</label>
                 <select
                   value={symbol}
                   onChange={(e) => {
@@ -435,7 +435,7 @@ export default function PortfolioPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs text-slate-400">Miktar</label>
+                  <label className="mb-1 block text-xs text-zinc-400">Miktar</label>
                   <input
                     type="number"
                     step="any"
@@ -448,7 +448,7 @@ export default function PortfolioPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-slate-400">Maliyet Birimi</label>
+                  <label className="mb-1 block text-xs text-zinc-400">Maliyet Birimi</label>
                   <select
                     value={costCurrency}
                     onChange={(e) => setCostCurrency(e.target.value as "TRY" | "USD")}
@@ -462,7 +462,7 @@ export default function PortfolioPage() {
 
               <div>
                 <div className="mb-1 flex items-center justify-between">
-                  <label className="text-xs text-slate-400">
+                  <label className="text-xs text-zinc-400">
                     Birim Alış Maliyeti ({costCurrency})
                   </label>
                   <button
@@ -474,7 +474,7 @@ export default function PortfolioPage() {
                         setAvgCost(String(Math.round(p * 100) / 100));
                       }
                     }}
-                    className="text-[11px] font-semibold text-gold-400 hover:text-gold-300"
+                    className="text-[11px] font-semibold text-brand-400 hover:text-brand-300"
                   >
                     Güncel Fiyatı Doldur
                   </button>
@@ -492,7 +492,7 @@ export default function PortfolioPage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs text-slate-400">Not (İsteğe bağlı)</label>
+                <label className="mb-1 block text-xs text-zinc-400">Not (İsteğe bağlı)</label>
                 <input
                   type="text"
                   value={note}
@@ -502,7 +502,7 @@ export default function PortfolioPage() {
                 />
               </div>
 
-              <button type="submit" disabled={submitting} className="fw-btn-gold w-full">
+              <button type="submit" disabled={submitting} className="fw-btn-primary w-full">
                 {submitting ? "Ekleniyor..." : "Portföye Ekle"}
               </button>
             </div>
@@ -511,10 +511,10 @@ export default function PortfolioPage() {
           {/* Savings Goals Card */}
           <div className="fw-card p-5">
             <div className="flex items-center gap-2">
-              <Target className="h-4 w-4 text-gold-400" />
-              <h2 className="text-base font-bold text-white">Birikim Hedeflerim</h2>
+              <Target className="h-4 w-4 text-brand-400" />
+              <h2 className="text-sm font-bold text-white">Birikim Hedeflerim</h2>
             </div>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-zinc-400">
               Altın gramı, Bitcoin veya toplam TL birikim hedeflerinizi canlı izleyin.
             </p>
 
@@ -534,33 +534,33 @@ export default function PortfolioPage() {
                 return (
                   <div
                     key={g.id}
-                    className="rounded-xl border border-navy-800 bg-navy-950/80 p-3.5"
+                    className="rounded-lg border border-carbon-800 bg-carbon-950 p-3.5"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="text-xs font-semibold text-white">{g.title}</p>
-                        <p className="mt-0.5 font-mono text-[11px] text-slate-400">
+                        <p className="mt-0.5 font-mono text-[11px] text-zinc-400">
                           {formatQuantity(currentAmt)} / {formatQuantity(g.targetAmount)}{" "}
                           {g.targetSymbol}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-gold-300">
+                        <span className="font-mono text-xs font-bold text-brand-300">
                           %{pct.toFixed(1)}
                         </span>
                         <button
                           type="button"
                           onClick={() => void handleDeleteGoal(g.id)}
-                          className="text-slate-500 hover:text-rose-400"
+                          className="text-zinc-500 hover:text-[#f6465d]"
                           title="Hedefi sil"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </div>
-                    <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-navy-800">
+                    <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-carbon-800">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-gold-500 to-gold-300 transition-all"
+                        className="h-full rounded-full bg-gradient-to-r from-brand-600 to-brand-400 transition-all"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -568,20 +568,20 @@ export default function PortfolioPage() {
                 );
               })}
 
-              <form onSubmit={handleAddGoal} className="space-y-2 border-t border-navy-800 pt-3">
+              <form onSubmit={handleAddGoal} className="space-y-2 border-t border-carbon-800 pt-3">
                 <input
                   type="text"
                   required
                   value={goalTitle}
                   onChange={(e) => setGoalTitle(e.target.value)}
                   placeholder="Yeni hedef adı (Örn. 100 Gr Altın)"
-                  className="fw-input py-2 text-xs"
+                  className="fw-input py-1.5 text-xs"
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <select
                     value={goalSymbol}
                     onChange={(e) => setGoalSymbol(e.target.value)}
-                    className="fw-input py-2 text-xs"
+                    className="fw-input py-1.5 text-xs"
                   >
                     <option value="TRY">Toplam ₺ TRY</option>
                     <option value="USD">Toplam $ USD</option>
@@ -597,10 +597,10 @@ export default function PortfolioPage() {
                     value={goalAmount}
                     onChange={(e) => setGoalAmount(e.target.value)}
                     placeholder="Hedef"
-                    className="fw-input py-2 font-mono text-xs"
+                    className="fw-input py-1.5 font-mono text-xs"
                   />
                 </div>
-                <button type="submit" disabled={savingGoal} className="fw-btn-ghost w-full py-2 text-xs">
+                <button type="submit" disabled={savingGoal} className="fw-btn-ghost w-full py-1.5 text-xs">
                   {savingGoal ? "Kaydediliyor..." : "Hedef Ekle"}
                 </button>
               </form>
@@ -608,36 +608,36 @@ export default function PortfolioPage() {
           </div>
         </div>
 
-        {/* Right: Positions Table + Transaction History */}
-        <div className="space-y-6 xl:col-span-8">
+        {/* Right: Positions Table + Transactions */}
+        <div className="space-y-5 xl:col-span-8">
           <div className="fw-card overflow-hidden">
-            <div className="border-b border-navy-800 p-5">
-              <h2 className="text-base font-bold text-white">
+            <div className="border-b border-carbon-800 p-4">
+              <h2 className="text-sm font-bold text-white">
                 Açık Pozisyonlar ({enrichedItems.length})
               </h2>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[640px] text-left text-sm">
                 <thead>
-                  <tr className="border-b border-navy-800 bg-navy-950/60 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    <th className="py-3 pl-5">Varlık</th>
-                    <th className="px-3 py-3 text-right">Miktar</th>
-                    <th className="px-3 py-3 text-right">Ort. Maliyet</th>
-                    <th className="px-3 py-3 text-right">Güncel Değer</th>
-                    <th className="px-3 py-3 text-right">Kâr / Zarar</th>
-                    <th className="py-3 pr-5 text-right">İşlem</th>
+                  <tr className="border-b border-carbon-800 bg-carbon-950/70 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                    <th className="py-2.5 pl-4">Varlık</th>
+                    <th className="px-3 py-2.5 text-right">Miktar</th>
+                    <th className="px-3 py-2.5 text-right">Ort. Maliyet</th>
+                    <th className="px-3 py-2.5 text-right">Güncel Değer</th>
+                    <th className="px-3 py-2.5 text-right">Kâr / Zarar</th>
+                    <th className="py-2.5 pr-4 text-right">İşlem</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-navy-800/70">
+                <tbody className="divide-y divide-carbon-800/80">
                   {loading ? (
                     <tr>
-                      <td colSpan={6} className="py-10 text-center text-xs text-slate-500">
+                      <td colSpan={6} className="py-10 text-center text-xs text-zinc-500">
                         Portföy yükleniyor...
                       </td>
                     </tr>
                   ) : enrichedItems.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-10 text-center text-xs text-slate-400">
+                      <td colSpan={6} className="py-10 text-center text-xs text-zinc-400">
                         Henüz portföyünüze varlık eklemediniz. Soldaki formdan ilk pozisyonunuzu
                         ekleyebilirsiniz.
                       </td>
@@ -646,25 +646,25 @@ export default function PortfolioPage() {
                     enrichedItems.map((row) => {
                       const isPos = row.pnl >= 0;
                       return (
-                        <tr key={row.id} className="hover:bg-navy-850/70">
-                          <td className="py-3.5 pl-5">
-                            <p className="font-semibold text-white">{row.name}</p>
-                            <p className="font-mono text-[11px] text-slate-500">
+                        <tr key={row.id} className="hover:bg-carbon-850/90">
+                          <td className="py-3 pl-4">
+                            <p className="text-xs font-semibold text-white sm:text-sm">{row.name}</p>
+                            <p className="font-mono text-[10px] text-zinc-500">
                               {row.symbol}
-                              {row.note ? ` • ${row.note}` : ""}
+                              {row.note ? ` · ${row.note}` : ""}
                             </p>
                           </td>
-                          <td className="px-3 py-3.5 text-right font-mono text-xs text-slate-200 tabular-nums">
+                          <td className="px-3 py-3 text-right font-mono text-xs text-zinc-200 tabular-nums">
                             {formatQuantity(row.quantity)}
                           </td>
-                          <td className="px-3 py-3.5 text-right font-mono text-xs text-slate-400 tabular-nums">
+                          <td className="px-3 py-3 text-right font-mono text-xs text-zinc-400 tabular-nums">
                             {formatPrice(row.avgCost, row.costCurrency)}
                           </td>
-                          <td className="px-3 py-3.5 text-right font-mono text-xs font-semibold text-gold-300 tabular-nums">
+                          <td className="px-3 py-3 text-right font-mono text-xs font-semibold text-white tabular-nums">
                             {formatPrice(row.currentVal, currency)}
                           </td>
-                          <td className="px-3 py-3.5 text-right font-mono text-xs tabular-nums">
-                            <div className={isPos ? "text-emerald-400" : "text-rose-400"}>
+                          <td className="px-3 py-3 text-right font-mono text-xs tabular-nums">
+                            <div className={isPos ? "text-[#00c087]" : "text-[#f6465d]"}>
                               <p className="font-semibold">
                                 {isPos ? "+" : ""}
                                 {formatPrice(row.pnl, currency)}
@@ -672,11 +672,11 @@ export default function PortfolioPage() {
                               <p className="text-[11px]">{formatPercent(row.pnlPct)}</p>
                             </div>
                           </td>
-                          <td className="py-3.5 pr-5 text-right">
+                          <td className="py-3 pr-4 text-right">
                             <div className="inline-flex items-center gap-1.5">
                               <Link
                                 href={`/grafik?symbol=${encodeURIComponent(row.symbol)}`}
-                                className="rounded-lg border border-navy-700 bg-navy-950 p-1.5 text-slate-300 hover:border-gold-400/50 hover:text-gold-300"
+                                className="rounded-md border border-carbon-700 bg-carbon-950 p-1.5 text-zinc-300 hover:border-brand-400 hover:text-brand-300"
                                 title="Grafikte Aç"
                               >
                                 <CandlestickChart className="h-3.5 w-3.5" />
@@ -684,7 +684,7 @@ export default function PortfolioPage() {
                               <button
                                 type="button"
                                 onClick={() => void handleDeletePosition(row.id)}
-                                className="rounded-lg border border-navy-700 bg-navy-950 p-1.5 text-slate-400 hover:border-rose-500/50 hover:text-rose-400"
+                                className="rounded-md border border-carbon-700 bg-carbon-950 p-1.5 text-zinc-400 hover:border-[#f6465d]/60 hover:text-[#f6465d]"
                                 title="Pozisyonu Kapat"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
@@ -700,37 +700,36 @@ export default function PortfolioPage() {
             </div>
           </div>
 
-          {/* Transaction History */}
           <div className="fw-card p-5">
-            <h2 className="text-base font-bold text-white">Son İşlem Geçmişi</h2>
+            <h2 className="text-sm font-bold text-white">Son İşlem Geçmişi</h2>
             <div className="mt-3 space-y-2">
               {transactions.length === 0 ? (
-                <p className="text-xs text-slate-500">Henüz kayıtlı işlem yok.</p>
+                <p className="text-xs text-zinc-500">Henüz kayıtlı işlem yok.</p>
               ) : (
                 transactions.slice(0, 10).map((tx) => (
                   <div
                     key={tx.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-navy-800 bg-navy-950/75 px-3.5 py-2.5 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-carbon-800 bg-carbon-950 px-3.5 py-2.5 text-xs"
                   >
                     <div className="flex items-center gap-2.5">
                       <span
-                        className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                        className={`rounded px-2 py-0.5 font-mono text-[10px] font-bold ${
                           tx.side === "BUY"
-                            ? "bg-emerald-500/15 text-emerald-400"
-                            : "bg-rose-500/15 text-rose-400"
+                            ? "bg-[#00c087]/15 text-[#00c087]"
+                            : "bg-[#f6465d]/15 text-[#f6465d]"
                         }`}
                       >
                         {tx.side === "BUY" ? "ALIM" : "SATIM"}
                       </span>
                       <div>
                         <span className="font-semibold text-white">{tx.name}</span>
-                        <span className="ml-2 font-mono text-slate-400">
+                        <span className="ml-2 font-mono text-zinc-400">
                           {formatQuantity(tx.quantity)} ×{" "}
                           {formatPrice(tx.unitPrice, tx.currency)}
                         </span>
                       </div>
                     </div>
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-[11px] text-zinc-500">
                       {formatRelativeTimeTR(tx.executedAt)}
                     </span>
                   </div>

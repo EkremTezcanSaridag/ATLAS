@@ -6,9 +6,9 @@ import {
   ExternalLink,
   Globe2,
   Newspaper,
+  Radio,
   RefreshCw,
   Search,
-  Sparkles,
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
@@ -30,15 +30,15 @@ const NEWS_TABS: Array<{ id: "ALL" | NewsCategory; label: string }> = [
 const SENTIMENT_STYLE: Record<NewsSentiment, { label: string; cls: string }> = {
   POZITIF: {
     label: "Pozitif",
-    cls: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
+    cls: "border-[#00c087]/40 bg-[#00c087]/10 text-[#00c087]",
   },
   NOTR: {
     label: "Nötr",
-    cls: "border-slate-600/50 bg-slate-700/20 text-slate-300",
+    cls: "border-zinc-600/50 bg-zinc-700/20 text-zinc-300",
   },
   TEMKINLI: {
     label: "Temkinli",
-    cls: "border-amber-500/40 bg-amber-500/10 text-amber-300",
+    cls: "border-orange-500/40 bg-orange-500/10 text-orange-300",
   },
 };
 
@@ -87,19 +87,19 @@ export default function MacroNewsPage() {
   }, [data, newsTab, newsQuery]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header & Daily Briefing */}
-      <section className="fw-card p-5 sm:p-6">
+      <section className="fw-card p-5">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-gold-400/35 bg-gold-400/10 px-3 py-1 text-[11px] font-semibold text-gold-300">
-              <Globe2 className="h-3.5 w-3.5" />
-              <span>Günlük Makro Ekonomi, Merkez Bankaları & Haber Akışı</span>
+            <div className="inline-flex items-center gap-2 rounded-md border border-brand-400/30 bg-brand-500/10 px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-brand-300">
+              <Globe2 className="h-3.5 w-3.5 text-brand-400" />
+              <span>Makro Ekonomi, Merkez Bankaları & Haber Akışı</span>
             </div>
             <h1 className="mt-2.5 text-2xl font-bold text-white">
               Makro Göstergeler ve Piyasa Haberleri
             </h1>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-zinc-400">
               TCMB, Fed, enflasyon, dolar endeksi ve güncel finans haberlerini tek akışta izleyin.
             </p>
           </div>
@@ -108,28 +108,28 @@ export default function MacroNewsPage() {
             onClick={() => void fetchMacro()}
             className="fw-btn-ghost shrink-0 text-xs"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin text-gold-400" : ""}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin text-brand-400" : ""}`} />
             <span>Verileri Yenile</span>
           </button>
         </div>
 
         {data ? (
-          <div className="mt-5 rounded-xl border border-gold-400/30 bg-navy-950/80 p-4">
+          <div className="mt-4 rounded-lg border border-brand-500/30 bg-carbon-950 p-4">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gold-300">
-                <Sparkles className="h-4 w-4" />
+              <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-brand-300">
+                <Radio className="h-3.5 w-3.5 text-brand-400" />
                 <span>{data.dailyBriefing.headline}</span>
               </div>
-              <span className="text-[11px] text-slate-500">
+              <span className="font-mono text-[10px] text-zinc-500">
                 {data.rssLiveCount > 0
-                  ? `${data.rssLiveCount} canlı RSS haberi bağlı`
-                  : "Hibrit kürasyon akışı"}
+                  ? `${data.rssLiveCount} CANLI RSS`
+                  : "HİBRİT KÜRASYON"}
               </span>
             </div>
-            <ul className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-slate-200">
+            <ul className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-zinc-200">
               {data.dailyBriefing.bullets.map((b, idx) => (
                 <li key={idx} className="flex items-start gap-2">
-                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-400" />
+                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-400" />
                   <span>{b}</span>
                 </li>
               ))}
@@ -141,7 +141,7 @@ export default function MacroNewsPage() {
       {/* Macro Indicators Grid */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold text-white">Temel Makro Göstergeler</h2>
+          <h2 className="text-base font-bold text-white">Temel Makro Göstergeler</h2>
           <div className="flex items-center gap-1.5 text-xs">
             {(
               [
@@ -155,10 +155,10 @@ export default function MacroNewsPage() {
                 key={r.id}
                 type="button"
                 onClick={() => setRegionFilter(r.id)}
-                className={`rounded-full px-3 py-1 font-semibold transition ${
+                className={`rounded-md px-3 py-1 font-semibold transition ${
                   regionFilter === r.id
-                    ? "bg-gold-400 text-navy-950"
-                    : "border border-navy-700 bg-navy-900 text-slate-300 hover:text-gold-300"
+                    ? "bg-brand-600 text-white"
+                    : "border border-carbon-700 bg-carbon-900 text-zinc-400 hover:text-white"
                 }`}
               >
                 {r.label}
@@ -167,12 +167,12 @@ export default function MacroNewsPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {filteredIndicators.map((ind) => (
             <div key={ind.id} className="fw-card-hover p-4">
               <div className="flex items-start justify-between gap-2">
-                <p className="text-xs font-semibold text-slate-400">{ind.title}</p>
-                <span className="rounded-md border border-navy-700 bg-navy-950 px-1.5 py-0.5 text-[10px] font-bold text-slate-400">
+                <p className="text-xs font-semibold text-zinc-400">{ind.title}</p>
+                <span className="rounded border border-carbon-700 bg-carbon-950 px-1.5 py-0.5 font-mono text-[10px] font-bold text-zinc-400">
                   {ind.region}
                 </span>
               </div>
@@ -181,12 +181,12 @@ export default function MacroNewsPage() {
               </p>
               <div className="mt-1.5 flex items-center justify-between text-[11px]">
                 <span
-                  className={`inline-flex items-center gap-1 font-semibold ${
+                  className={`inline-flex items-center gap-1 font-mono font-semibold ${
                     ind.trend === "UP"
-                      ? "text-emerald-400"
+                      ? "text-[#00c087]"
                       : ind.trend === "DOWN"
-                        ? "text-rose-400"
-                        : "text-gold-300"
+                        ? "text-[#f6465d]"
+                        : "text-brand-300"
                   }`}
                 >
                   {ind.trend === "UP" ? (
@@ -196,9 +196,9 @@ export default function MacroNewsPage() {
                   ) : null}
                   {ind.changeLabel}
                 </span>
-                <span className="text-slate-500">{ind.source}</span>
+                <span className="text-zinc-500">{ind.source}</span>
               </div>
-              <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
+              <p className="mt-2 text-[11px] leading-relaxed text-zinc-400">
                 {ind.description}
               </p>
             </div>
@@ -206,17 +206,16 @@ export default function MacroNewsPage() {
         </div>
       </section>
 
-      {/* Bottom Split: News Feed + Economic Calendar */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        {/* Left: News Feed */}
+      {/* News + Calendar */}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <section className="fw-card p-5 xl:col-span-7">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div className="flex items-center gap-2">
-              <Newspaper className="h-5 w-5 text-gold-400" />
-              <h2 className="text-lg font-bold text-white">Finans & Piyasa Haberleri</h2>
+              <Newspaper className="h-4 w-4 text-brand-400" />
+              <h2 className="text-base font-bold text-white">Finans & Piyasa Haberleri</h2>
             </div>
             <div className="relative sm:w-56">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
               <input
                 type="text"
                 value={newsQuery}
@@ -233,10 +232,10 @@ export default function MacroNewsPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setNewsTab(tab.id)}
-                className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
                   newsTab === tab.id
-                    ? "bg-gold-400 text-navy-950"
-                    : "border border-navy-700 bg-navy-950 text-slate-300 hover:text-gold-300"
+                    ? "bg-brand-600 text-white"
+                    : "border border-carbon-700 bg-carbon-950 text-zinc-400 hover:text-white"
                 }`}
               >
                 {tab.label}
@@ -244,9 +243,9 @@ export default function MacroNewsPage() {
             ))}
           </div>
 
-          <div className="mt-4 space-y-3">
+          <div className="mt-4 space-y-2.5">
             {filteredNews.length === 0 ? (
-              <p className="py-10 text-center text-xs text-slate-500">
+              <p className="py-10 text-center text-xs text-zinc-500">
                 Seçilen filtreye uygun haber bulunamadı.
               </p>
             ) : (
@@ -255,31 +254,31 @@ export default function MacroNewsPage() {
                 return (
                   <article
                     key={item.id}
-                    className="rounded-xl border border-navy-800 bg-navy-950/75 p-4 transition hover:border-gold-500/45"
+                    className="rounded-lg border border-carbon-800 bg-carbon-950 p-4 transition hover:border-brand-400/50"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                       <div className="flex items-center gap-2">
-                        <span className="rounded-md bg-navy-800 px-2 py-0.5 font-semibold text-gold-300">
+                        <span className="rounded bg-carbon-800 px-2 py-0.5 font-mono text-[10px] font-semibold text-brand-300">
                           {item.category}
                         </span>
-                        <span className={`rounded-md border px-2 py-0.5 font-semibold ${sent.cls}`}>
+                        <span className={`rounded border px-2 py-0.5 font-mono text-[10px] font-semibold ${sent.cls}`}>
                           {sent.label}
                         </span>
                         {item.isLiveRss ? (
-                          <span className="text-[10px] font-semibold text-emerald-400">
-                            • Canlı RSS
+                          <span className="font-mono text-[10px] font-semibold text-[#00c087]">
+                            • RSS
                           </span>
                         ) : null}
                       </div>
-                      <span className="text-slate-500">
-                        {item.source} • {formatRelativeTimeTR(item.publishedAt)}
+                      <span className="text-zinc-500">
+                        {item.source} · {formatRelativeTimeTR(item.publishedAt)}
                       </span>
                     </div>
 
                     <h3 className="mt-2 text-sm font-bold leading-snug text-white">
                       {item.title}
                     </h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+                    <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
                       {item.summary}
                     </p>
 
@@ -288,7 +287,7 @@ export default function MacroNewsPage() {
                         href={item.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-gold-400 hover:text-gold-300"
+                        className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-brand-400 hover:text-brand-300"
                       >
                         <span>Kaynağa Git</span>
                         <ExternalLink className="h-3 w-3" />
@@ -301,13 +300,12 @@ export default function MacroNewsPage() {
           </div>
         </section>
 
-        {/* Right: Economic Calendar */}
         <section className="fw-card p-5 xl:col-span-5">
           <div className="flex items-center gap-2">
-            <Calendar className="h-5 w-5 text-gold-400" />
-            <h2 className="text-lg font-bold text-white">Ekonomik Takvim</h2>
+            <Calendar className="h-4 w-4 text-brand-400" />
+            <h2 className="text-base font-bold text-white">Ekonomik Takvim</h2>
           </div>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-zinc-400">
             Altın, döviz, kripto ve borsa volatilitesini etkileyen yaklaşan veri açıklamaları.
           </p>
 
@@ -315,34 +313,34 @@ export default function MacroNewsPage() {
             {(data?.calendar ?? []).map((ev) => (
               <div
                 key={ev.id}
-                className="rounded-xl border border-navy-800 bg-navy-950/80 p-3.5"
+                className="rounded-lg border border-carbon-800 bg-carbon-950 p-3.5"
               >
                 <div className="flex items-center justify-between gap-2 text-[11px]">
                   <div className="flex items-center gap-2">
-                    <span className="rounded bg-navy-800 px-1.5 py-0.5 font-mono font-bold text-slate-200">
+                    <span className="rounded bg-carbon-800 px-1.5 py-0.5 font-mono font-bold text-zinc-200">
                       {ev.country}
                     </span>
-                    <span className="font-medium text-slate-300">
-                      {ev.dateLabel} • {ev.timeLabel}
+                    <span className="font-medium text-zinc-300">
+                      {ev.dateLabel} · {ev.timeLabel}
                     </span>
                   </div>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    className={`rounded px-2 py-0.5 font-mono text-[10px] font-bold ${
                       ev.impact === "YUKSEK"
-                        ? "bg-rose-500/15 text-rose-300"
-                        : "bg-gold-400/15 text-gold-300"
+                        ? "bg-[#f6465d]/15 text-[#f6465d]"
+                        : "bg-brand-500/15 text-brand-300"
                     }`}
                   >
-                    {ev.impact === "YUKSEK" ? "Yüksek Etki" : "Orta Etki"}
+                    {ev.impact === "YUKSEK" ? "YÜKSEK" : "ORTA"}
                   </span>
                 </div>
                 <p className="mt-2 text-xs font-semibold text-white">{ev.title}</p>
-                <div className="mt-2 flex items-center gap-4 font-mono text-[11px] text-slate-400">
+                <div className="mt-2 flex items-center gap-4 font-mono text-[11px] text-zinc-400">
                   <span>
-                    Beklenti: <strong className="text-gold-300">{ev.forecast}</strong>
+                    Beklenti: <strong className="text-brand-300">{ev.forecast}</strong>
                   </span>
                   <span>
-                    Önceki: <strong className="text-slate-200">{ev.previous}</strong>
+                    Önceki: <strong className="text-zinc-200">{ev.previous}</strong>
                   </span>
                 </div>
               </div>
