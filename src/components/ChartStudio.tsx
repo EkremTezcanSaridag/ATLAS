@@ -143,9 +143,12 @@ export function ChartStudio() {
   const [chartStyle, setChartStyle] = useState<ChartStyle>("CANDLE");
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  // Split View & Compare Mode
+  // Split View & Quad View & Compare Mode
   const [splitView, setSplitView] = useState(false);
+  const [quadView, setQuadView] = useState(false);
   const [splitSymbol, setSplitSymbol] = useState("XAUUSD");
+  const [quadSymbol3, setQuadSymbol3] = useState("BTCUSDT");
+  const [quadSymbol4, setQuadSymbol4] = useState("THYAO.IS");
   const [compareSymbol, setCompareSymbol] = useState<string>("");
   const [compareCandles, setCompareCandles] = useState<CandlePoint[]>([]);
 
@@ -1082,16 +1085,36 @@ export function ChartStudio() {
 
             <button
               type="button"
-              onClick={() => setSplitView((v) => !v)}
+              onClick={() => {
+                setSplitView((v) => !v);
+                setQuadView(false);
+              }}
               className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition ${
-                splitView
+                splitView && !quadView
                   ? "border-accent bg-accent-soft text-accent"
                   : "border-line bg-subtle text-ink-muted hover:text-ink"
               }`}
               title="Yan yana 2 farklı grafiği takip et"
             >
               <Columns2 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">2&apos;li Ekran</span>
+              <span className="hidden sm:inline">2&apos;li</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setQuadView((v) => !v);
+                setSplitView(false);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition ${
+                quadView
+                  ? "border-accent bg-accent-soft text-accent"
+                  : "border-line bg-subtle text-ink-muted hover:text-ink"
+              }`}
+              title="Aynı anda 4 farklı grafiği 2x2 düzende takip et"
+            >
+              <Layers className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">4&apos;lü</span>
             </button>
 
             <button
@@ -1345,7 +1368,7 @@ export function ChartStudio() {
         {/* Primary Chart Card */}
         <div
           className={`fw-card flex flex-col overflow-hidden ${
-            splitView ? "lg:col-span-6" : isFullscreen ? "lg:col-span-12" : "lg:col-span-9"
+            splitView || quadView ? "lg:col-span-6" : isFullscreen ? "lg:col-span-12" : "lg:col-span-9"
           }`}
         >
           {/* OHLC + Active Tool Readout */}
@@ -1536,19 +1559,47 @@ export function ChartStudio() {
           </div>
         </div>
 
-        {/* Split View Secondary Chart OR Right Rail */}
-        {splitView ? (
-          <div className="lg:col-span-6">
-            <SecondaryChartPane
-              symbol={splitSymbol}
-              onChangeSymbol={setSplitSymbol}
-              timeframe={timeframe}
-              range={historyRange}
-              currency={currency}
-              theme={theme}
-              quote={quoteMap.get(splitSymbol)}
-            />
-          </div>
+        {/* Split View / Quad View Secondary Charts OR Right Rail */}
+        {splitView || quadView ? (
+          <>
+            <div className="lg:col-span-6">
+              <SecondaryChartPane
+                symbol={splitSymbol}
+                onChangeSymbol={setSplitSymbol}
+                timeframe={timeframe}
+                range={historyRange}
+                currency={currency}
+                theme={theme}
+                quote={quoteMap.get(splitSymbol)}
+              />
+            </div>
+            {quadView ? (
+              <>
+                <div className="lg:col-span-6">
+                  <SecondaryChartPane
+                    symbol={quadSymbol3}
+                    onChangeSymbol={setQuadSymbol3}
+                    timeframe={timeframe}
+                    range={historyRange}
+                    currency={currency}
+                    theme={theme}
+                    quote={quoteMap.get(quadSymbol3)}
+                  />
+                </div>
+                <div className="lg:col-span-6">
+                  <SecondaryChartPane
+                    symbol={quadSymbol4}
+                    onChangeSymbol={setQuadSymbol4}
+                    timeframe={timeframe}
+                    range={historyRange}
+                    currency={currency}
+                    theme={theme}
+                    quote={quoteMap.get(quadSymbol4)}
+                  />
+                </div>
+              </>
+            ) : null}
+          </>
         ) : !isFullscreen ? (
           <div className="space-y-3.5 lg:col-span-3">
             {/* Auto S/R Readout when active */}

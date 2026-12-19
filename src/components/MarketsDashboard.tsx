@@ -12,6 +12,7 @@ import {
   Star,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
+import { FearGreedGauge } from "@/components/FearGreedGauge";
 import { Sparkline } from "@/components/Sparkline";
 import { AssetCategory, CATEGORY_LABELS } from "@/lib/assets";
 import {
@@ -810,8 +811,10 @@ export function MarketsDashboard() {
           ) : null}
         </section>
 
-        {/* Right Column: Converter + Latest Headlines */}
+        {/* Right Column: Fear & Greed + Converter + Latest Headlines */}
         <aside className="space-y-4 xl:col-span-4">
+          <FearGreedGauge />
+
           <div className="fw-card p-4">
             <div className="flex items-center justify-between border-b border-line pb-2.5">
               <h3 className="text-sm font-bold text-ink">Varlık Çevirici</h3>
