@@ -261,7 +261,7 @@ function AlertsContent() {
                 }}
                 className="fw-input text-xs"
               >
-                {(["METAL", "CRYPTO", "BIST", "US_STOCK"] as const).map((cat) => (
+                {(["METAL", "CRYPTO", "BIST", "US_STOCK", "INDEX_FX"] as const).map((cat) => (
                   <optgroup key={cat} label={CATEGORY_LABELS[cat]}>
                     {ASSET_CATALOG.filter((a) => a.category === cat).map((asset) => (
                       <option key={asset.symbol} value={asset.symbol}>

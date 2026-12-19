@@ -60,6 +60,7 @@ const CAT_COLORS: Record<AssetCategory, string> = {
   CRYPTO: "bg-[#6366f1]",
   BIST: "bg-[#0ea5e9]",
   US_STOCK: "bg-[#16c784]",
+  INDEX_FX: "bg-[#eab308]",
 };
 
 export default function PortfolioPage() {
@@ -148,6 +149,7 @@ export default function PortfolioPage() {
       CRYPTO: 0,
       BIST: 0,
       US_STOCK: 0,
+      INDEX_FX: 0,
     };
 
     for (const row of enrichedItems) {
@@ -161,11 +163,11 @@ export default function PortfolioPage() {
     const totalPnl = totalValue - totalCost;
     const totalPnlPct = totalCost > 0 ? (totalPnl / totalCost) * 100 : 0;
 
-    // Herfindahl-Hirschman Index (HHI) diversification score across the 4 asset classes
+    // Herfindahl-Hirschman Index (HHI) diversification score across the 5 asset classes
     let hhi = 0;
     let dominantCat: AssetCategory = "METAL";
     let dominantWeight = 0;
-    const cats: AssetCategory[] = ["METAL", "CRYPTO", "BIST", "US_STOCK"];
+    const cats: AssetCategory[] = ["METAL", "CRYPTO", "BIST", "US_STOCK", "INDEX_FX"];
     for (const c of cats) {
       const w = totalValue > 0 ? byCategory[c] / totalValue : 0;
       hhi += w * w;
@@ -174,9 +176,9 @@ export default function PortfolioPage() {
         dominantCat = c;
       }
     }
-    // 4-category perfect equal split has HHI = 0.25 -> score 100; single category has HHI = 1.0 -> score 0
+    // 5-category perfect equal split has HHI = 0.20 -> score 100; single category has HHI = 1.0 -> score 0
     const diversityScore =
-      totalValue > 0 ? Math.round(Math.max(0, Math.min(100, ((1 - hhi) / 0.75) * 100))) : 0;
+      totalValue > 0 ? Math.round(Math.max(0, Math.min(100, ((1 - hhi) / 0.8) * 100))) : 0;
 
     // Estimate real return adjusted against 3-month prorated inflation (~6.3% quarterly benchmark) & USD
     const nominalTRYReturnPct =
@@ -459,7 +461,7 @@ export default function PortfolioPage() {
             Varlık Dağılımı
           </p>
           <div className="mt-2.5 flex h-2.5 w-full overflow-hidden rounded-full bg-subtle">
-            {(["METAL", "CRYPTO", "BIST", "US_STOCK"] as AssetCategory[]).map((cat) => {
+            {(["METAL", "CRYPTO", "BIST", "US_STOCK", "INDEX_FX"] as AssetCategory[]).map((cat) => {
               const pct =
                 summary.totalValue > 0 ? (summary.byCategory[cat] / summary.totalValue) * 100 : 0;
               if (pct <= 0) return null;
@@ -474,7 +476,7 @@ export default function PortfolioPage() {
             })}
           </div>
           <div className="mt-2.5 grid grid-cols-2 gap-1 font-mono text-[10px] text-ink-muted">
-            {(["METAL", "CRYPTO", "BIST", "US_STOCK"] as AssetCategory[]).map((cat) => {
+            {(["METAL", "CRYPTO", "BIST", "US_STOCK", "INDEX_FX"] as AssetCategory[]).map((cat) => {
               const pct =
                 summary.totalValue > 0 ? (summary.byCategory[cat] / summary.totalValue) * 100 : 0;
               return (
@@ -521,7 +523,7 @@ export default function PortfolioPage() {
                   }}
                   className="fw-input text-xs"
                 >
-                  {(["METAL", "CRYPTO", "BIST", "US_STOCK"] as const).map((cat) => (
+                  {(["METAL", "CRYPTO", "BIST", "US_STOCK", "INDEX_FX"] as const).map((cat) => (
                     <optgroup key={cat} label={CATEGORY_LABELS[cat]}>
                       {ASSET_CATALOG.filter((a) => a.category === cat).map((asset) => (
                         <option key={asset.symbol} value={asset.symbol}>

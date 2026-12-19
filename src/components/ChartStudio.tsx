@@ -37,8 +37,8 @@ import {
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { SecondaryChartPane } from "@/components/SecondaryChartPane";
-import { ASSET_CATALOG, CATEGORY_LABELS } from "@/lib/assets";
-import { formatPercent, formatPrice } from "@/lib/format";
+import { ASSET_CATALOG, CATEGORY_LABELS, getAssetBySymbol } from "@/lib/assets";
+import { formatCompactMoney, formatPercent, formatPrice } from "@/lib/format";
 import {
   calculateBollingerBands,
   calculateEMA,
@@ -976,9 +976,12 @@ export function ChartStudio() {
       (item) =>
         item.symbol.toLowerCase().includes(q) ||
         item.shortCode.toLowerCase().includes(q) ||
-        item.name.toLowerCase().includes(q)
+        item.name.toLowerCase().includes(q) ||
+        item.sector.toLowerCase().includes(q)
     );
   }, [snapshot, railSearch]);
+
+  const currentAssetMeta = useMemo(() => getAssetBySymbol(symbol), [symbol]);
 
   const currentPriceDisplay = currentQuote
     ? currency === "TRY"
@@ -1012,7 +1015,7 @@ export function ChartStudio() {
               className="fw-input w-52 py-1.5 font-mono text-xs font-bold"
               aria-label="Varlık seç"
             >
-              {(["METAL", "CRYPTO", "BIST", "US_STOCK"] as const).map((cat) => (
+              {(["METAL", "CRYPTO", "BIST", "US_STOCK", "INDEX_FX"] as const).map((cat) => (
                 <optgroup key={cat} label={CATEGORY_LABELS[cat]}>
                   {ASSET_CATALOG.filter((a) => a.category === cat).map((asset) => (
                     <option key={asset.symbol} value={asset.symbol}>
@@ -1228,6 +1231,67 @@ export function ChartStudio() {
             </button>
           </div>
         </div>
+
+        {/* Row 3: Asset Fundamentals Strip (Sector, 24h Range, 52W Range, Volume, Market Cap, P/E) */}
+        {currentQuote && !isFullscreen ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-line pt-2.5 text-[11px]">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono tabular-nums">
+              <span className="rounded bg-subtle px-1.5 py-0.5 text-[10px] font-semibold text-ink-muted">
+                {currentQuote.sector}
+              </span>
+              <span className="text-ink-faint">
+                24s:{" "}
+                <strong className="text-ink">
+                  {formatPrice(currency === "TRY" ? currentQuote.low24hTRY : currentQuote.low24hUSD, currency, true)}
+                </strong>{" "}
+                –{" "}
+                <strong className="text-ink">
+                  {formatPrice(currency === "TRY" ? currentQuote.high24hTRY : currentQuote.high24hUSD, currency, true)}
+                </strong>
+              </span>
+              <span className="text-ink-faint">
+                52H:{" "}
+                <strong className="text-ink">
+                  {formatPrice(currency === "TRY" ? currentQuote.low52wTRY : currentQuote.low52wUSD, currency, true)}
+                </strong>{" "}
+                –{" "}
+                <strong className="text-ink">
+                  {formatPrice(currency === "TRY" ? currentQuote.high52wTRY : currentQuote.high52wUSD, currency, true)}
+                </strong>
+              </span>
+              <span className="text-ink-faint">
+                Hacim:{" "}
+                <strong className="text-ink">
+                  {formatCompactMoney(
+                    currency === "TRY" ? currentQuote.volume24hTRY : currentQuote.volume24hUSD,
+                    currency
+                  )}
+                </strong>
+              </span>
+              {((currency === "TRY" ? currentQuote.marketCapTRY : currentQuote.marketCapUSD) ?? 0) > 0 ? (
+                <span className="text-ink-faint">
+                  PD:{" "}
+                  <strong className="text-ink">
+                    {formatCompactMoney(
+                      (currency === "TRY" ? currentQuote.marketCapTRY : currentQuote.marketCapUSD) ?? 0,
+                      currency
+                    )}
+                  </strong>
+                </span>
+              ) : null}
+              {currentQuote.peRatio ? (
+                <span className="text-ink-faint">
+                  F/K: <strong className="text-accent">{currentQuote.peRatio.toFixed(1)}x</strong>
+                </span>
+              ) : null}
+            </div>
+            {currentAssetMeta?.description ? (
+              <p className="hidden max-w-md truncate text-[11px] text-ink-faint xl:block">
+                {currentAssetMeta.description}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {/* Inline Quick Alert */}

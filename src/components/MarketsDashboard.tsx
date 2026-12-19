@@ -14,18 +14,25 @@ import {
 import { useApp } from "@/components/AppProvider";
 import { Sparkline } from "@/components/Sparkline";
 import { AssetCategory, CATEGORY_LABELS } from "@/lib/assets";
-import { formatNumber, formatPercent, formatPrice, formatRelativeTimeTR } from "@/lib/format";
+import {
+  formatCompactMoney,
+  formatNumber,
+  formatPercent,
+  formatPrice,
+  formatRelativeTimeTR,
+} from "@/lib/format";
 import type { MacroOverviewResponse } from "@/lib/macro-news";
 import type { CandlePoint } from "@/lib/market-data";
 import { apiFetch } from "@/lib/client-api";
 
 type FilterTab = "ALL" | "FAVORITES" | AssetCategory;
-type SortKey = "default" | "price" | "change";
+type SortKey = "default" | "price" | "change" | "volume" | "marketCap";
 
 const SPOTLIGHT_SYMBOLS = [
   { symbol: "GRAMALTIN", label: "Gram Altın" },
   { symbol: "XAUUSD", label: "Ons Altın" },
   { symbol: "BTCUSDT", label: "Bitcoin" },
+  { symbol: "XU100.IS", label: "BIST 100" },
   { symbol: "THYAO.IS", label: "THYAO" },
   { symbol: "NVDA", label: "NVIDIA" },
 ];
@@ -35,6 +42,7 @@ const CATEGORY_SHORT: Record<AssetCategory, string> = {
   CRYPTO: "Kripto",
   BIST: "BIST",
   US_STOCK: "ABD",
+  INDEX_FX: "Endeks/Kur",
 };
 
 export function MarketsDashboard() {
@@ -55,9 +63,11 @@ export function MarketsDashboard() {
 
   // Screener state
   const [activeTab, setActiveTab] = useState<FilterTab>("ALL");
+  const [selectedSector, setSelectedSector] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<SortKey>("default");
   const [sortDir, setSortDir] = useState<"desc" | "asc">("desc");
+  const [showAllRows, setShowAllRows] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Quick converter
@@ -143,6 +153,35 @@ export function MarketsDashboard() {
     return sorted.slice(0, 5);
   }, [snapshot, moversTab]);
 
+  // Available sectors for current category tab
+  const availableSectors = useMemo(() => {
+    if (!snapshot) return [];
+    const set = new Set<string>();
+    for (const item of snapshot.quotes) {
+      if (activeTab === "FAVORITES" && !watchlist.includes(item.symbol)) continue;
+      if (activeTab !== "ALL" && activeTab !== "FAVORITES" && item.category !== activeTab) continue;
+      if (item.sector) set.add(item.sector);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "tr"));
+  }, [snapshot, activeTab, watchlist]);
+
+  // Category counts for tab pills
+  const categoryCounts = useMemo(() => {
+    const counts: Record<AssetCategory, number> = {
+      METAL: 0,
+      CRYPTO: 0,
+      BIST: 0,
+      US_STOCK: 0,
+      INDEX_FX: 0,
+    };
+    if (snapshot) {
+      for (const q of snapshot.quotes) {
+        counts[q.category] = (counts[q.category] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }, [snapshot]);
+
   // Filtered & sorted table rows
   const filteredQuotes = useMemo(() => {
     if (!snapshot) return [];
@@ -156,31 +195,45 @@ export function MarketsDashboard() {
       ) {
         return false;
       }
+      if (selectedSector !== "ALL" && item.sector !== selectedSector) {
+        return false;
+      }
       if (!q) return true;
       return (
         item.symbol.toLowerCase().includes(q) ||
         item.shortCode.toLowerCase().includes(q) ||
-        item.name.toLowerCase().includes(q)
+        item.name.toLowerCase().includes(q) ||
+        item.sector.toLowerCase().includes(q)
       );
     });
 
     if (sortBy === "default") return list;
     return [...list].sort((a, b) => {
-      const av =
-        sortBy === "price"
-          ? currency === "TRY"
-            ? a.priceTRY
-            : a.priceUSD
-          : a.changePct24h;
-      const bv =
-        sortBy === "price"
-          ? currency === "TRY"
-            ? b.priceTRY
-            : b.priceUSD
-          : b.changePct24h;
+      let av = 0;
+      let bv = 0;
+      if (sortBy === "price") {
+        av = currency === "TRY" ? a.priceTRY : a.priceUSD;
+        bv = currency === "TRY" ? b.priceTRY : b.priceUSD;
+      } else if (sortBy === "change") {
+        av = a.changePct24h;
+        bv = b.changePct24h;
+      } else if (sortBy === "volume") {
+        av = currency === "TRY" ? a.volume24hTRY : a.volume24hUSD;
+        bv = currency === "TRY" ? b.volume24hTRY : b.volume24hUSD;
+      } else if (sortBy === "marketCap") {
+        av = (currency === "TRY" ? a.marketCapTRY : a.marketCapUSD) ?? 0;
+        bv = (currency === "TRY" ? b.marketCapTRY : b.marketCapUSD) ?? 0;
+      }
       return sortDir === "desc" ? bv - av : av - bv;
     });
-  }, [snapshot, activeTab, watchlist, searchQuery, sortBy, sortDir, currency]);
+  }, [snapshot, activeTab, selectedSector, watchlist, searchQuery, sortBy, sortDir, currency]);
+
+  const visibleQuotes = useMemo(() => {
+    if (showAllRows || searchQuery.trim().length > 0 || activeTab !== "ALL" || selectedSector !== "ALL") {
+      return filteredQuotes;
+    }
+    return filteredQuotes.slice(0, 30);
+  }, [filteredQuotes, showAllRows, searchQuery, activeTab, selectedSector]);
 
   const toggleSort = (key: SortKey) => {
     if (sortBy === key) {
@@ -197,6 +250,8 @@ export function MarketsDashboard() {
       { id: "TRY", label: "Türk Lirası (TRY)", priceTRY: 1 },
       { id: "USD", label: "ABD Doları (USD)", priceTRY: snapshot?.fx.usdTry ?? 42.85 },
       { id: "EUR", label: "Euro (EUR)", priceTRY: snapshot?.fx.eurTry ?? 46.4 },
+      { id: "GBP", label: "İngiliz Sterlini (GBP)", priceTRY: snapshot?.fx.gbpTry ?? 54.5 },
+      { id: "CHF", label: "İsviçre Frangı (CHF)", priceTRY: snapshot?.fx.chfTry ?? 48.2 },
     ];
     const assets = (snapshot?.quotes ?? []).map((q) => ({
       id: q.symbol,
@@ -221,13 +276,16 @@ export function MarketsDashboard() {
     setTimeout(() => setIsRefreshing(false), 400);
   };
 
+  const totalCount = snapshot?.quotes.length ?? 113;
+
   const tabs: Array<{ id: FilterTab; label: string }> = [
-    { id: "ALL", label: "Tümü" },
+    { id: "ALL", label: `Tümü (${totalCount})` },
     { id: "FAVORITES", label: `İzleme (${watchlist.length})` },
-    { id: "METAL", label: CATEGORY_LABELS.METAL },
-    { id: "CRYPTO", label: CATEGORY_LABELS.CRYPTO },
-    { id: "BIST", label: CATEGORY_LABELS.BIST },
-    { id: "US_STOCK", label: CATEGORY_LABELS.US_STOCK },
+    { id: "METAL", label: `${CATEGORY_LABELS.METAL} (${categoryCounts.METAL || 17})` },
+    { id: "CRYPTO", label: `${CATEGORY_LABELS.CRYPTO} (${categoryCounts.CRYPTO || 30})` },
+    { id: "BIST", label: `${CATEGORY_LABELS.BIST} (${categoryCounts.BIST || 30})` },
+    { id: "US_STOCK", label: `${CATEGORY_LABELS.US_STOCK} (${categoryCounts.US_STOCK || 26})` },
+    { id: "INDEX_FX", label: `${CATEGORY_LABELS.INDEX_FX} (${categoryCounts.INDEX_FX || 10})` },
   ];
 
   return (
@@ -293,7 +351,7 @@ export function MarketsDashboard() {
             </div>
 
             {spotQuote ? (
-              <div className="grid grid-cols-3 gap-4 font-mono text-[11px] tabular-nums">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2 font-mono text-[11px] tabular-nums sm:grid-cols-5">
                 <div>
                   <p className="text-ink-faint">ALIŞ</p>
                   <p className="mt-0.5 font-semibold text-ink">
@@ -313,9 +371,38 @@ export function MarketsDashboard() {
                   </p>
                 </div>
                 <div>
-                  <p className="text-ink-faint">MAKAS</p>
+                  <p className="text-ink-faint">24S HACİM</p>
+                  <p className="mt-0.5 font-semibold text-ink">
+                    {formatCompactMoney(
+                      currency === "TRY" ? spotQuote.volume24hTRY : spotQuote.volume24hUSD,
+                      currency
+                    )}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-ink-faint">52H ARALIK</p>
                   <p className="mt-0.5 font-semibold text-ink-muted">
-                    %{spotQuote.spreadPct.toFixed(2)}
+                    {formatPrice(
+                      currency === "TRY" ? spotQuote.low52wTRY : spotQuote.low52wUSD,
+                      currency,
+                      true
+                    )}{" "}
+                    –{" "}
+                    {formatPrice(
+                      currency === "TRY" ? spotQuote.high52wTRY : spotQuote.high52wUSD,
+                      currency,
+                      true
+                    )}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-ink-faint">
+                    {spotQuote.peRatio ? "F/K ORANI" : "MAKAS"}
+                  </p>
+                  <p className="mt-0.5 font-semibold text-ink-muted">
+                    {spotQuote.peRatio
+                      ? `${spotQuote.peRatio.toFixed(1)}x`
+                      : `%${spotQuote.spreadPct.toFixed(2)}`}
                   </p>
                 </div>
               </div>
@@ -453,36 +540,62 @@ export function MarketsDashboard() {
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         {/* Market Table */}
         <section className="fw-card overflow-hidden xl:col-span-8">
-          <div className="border-b border-line p-4">
-            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {tabs.map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-                      activeTab === tab.id
-                        ? "bg-accent text-white"
-                        : "border border-line bg-subtle text-ink-muted hover:border-line-strong hover:text-ink"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
+          <div className="space-y-3 border-b border-line p-4">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setSelectedSector("ALL");
+                    setShowAllRows(false);
+                  }}
+                  className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                    activeTab === tab.id
+                      ? "bg-accent text-white"
+                      : "border border-line bg-subtle text-ink-muted hover:border-line-strong hover:text-ink"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
 
-              <div className="flex items-center gap-1.5">
-                <div className="relative flex-1 sm:w-52">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-1 flex-wrap items-center gap-2">
+                <div className="relative min-w-[180px] flex-1 sm:max-w-xs">
                   <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Tabloda filtrele..."
+                    placeholder="Sembol, şirket veya sektör ara..."
                     className="fw-input py-1.5 pl-8 text-xs"
                   />
                 </div>
+                {availableSectors.length > 1 ? (
+                  <select
+                    value={selectedSector}
+                    onChange={(e) => setSelectedSector(e.target.value)}
+                    aria-label="Sektör filtresi"
+                    className="fw-input w-44 py-1.5 text-xs"
+                  >
+                    <option value="ALL">Tüm Sektörler ({availableSectors.length})</option>
+                    {availableSectors.map((sec) => (
+                      <option key={sec} value={sec}>
+                        {sec}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[10px] text-ink-faint">
+                  {filteredQuotes.length} sonuç
+                  {snapshot && snapshot.liveCount > 0 ? ` · ${snapshot.liveCount} canlı` : ""}
+                </span>
                 <button
                   type="button"
                   onClick={handleManualRefresh}
@@ -498,12 +611,12 @@ export function MarketsDashboard() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[660px] text-left text-xs">
+            <table className="w-full min-w-[780px] text-left text-xs">
               <thead>
                 <tr className="border-b border-line bg-subtle/60 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-faint">
-                  <th className="py-2.5 pl-4 pr-2">Varlık</th>
-                  <th className="px-3 py-2.5 text-right">Alış</th>
-                  <th className="px-3 py-2.5 text-right">
+                  <th className="py-2.5 pl-4 pr-2">Varlık / Sektör</th>
+                  <th className="px-2.5 py-2.5 text-right">Alış</th>
+                  <th className="px-2.5 py-2.5 text-right">
                     <button
                       type="button"
                       onClick={() => toggleSort("price")}
@@ -512,7 +625,7 @@ export function MarketsDashboard() {
                       Satış {sortBy === "price" ? (sortDir === "desc" ? "↓" : "↑") : ""}
                     </button>
                   </th>
-                  <th className="px-3 py-2.5 text-right">
+                  <th className="px-2.5 py-2.5 text-right">
                     <button
                       type="button"
                       onClick={() => toggleSort("change")}
@@ -521,21 +634,42 @@ export function MarketsDashboard() {
                       24s % {sortBy === "change" ? (sortDir === "desc" ? "↓" : "↑") : ""}
                     </button>
                   </th>
-                  <th className="hidden px-3 py-2.5 text-right md:table-cell">Trend</th>
+                  <th className="hidden px-2.5 py-2.5 text-right sm:table-cell">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("volume")}
+                      className="hover:text-ink"
+                    >
+                      24s Hacim {sortBy === "volume" ? (sortDir === "desc" ? "↓" : "↑") : ""}
+                    </button>
+                  </th>
+                  <th className="hidden px-2.5 py-2.5 text-right lg:table-cell">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("marketCap")}
+                      className="hover:text-ink"
+                    >
+                      Piyasa Değeri / F/K{" "}
+                      {sortBy === "marketCap" ? (sortDir === "desc" ? "↓" : "↑") : ""}
+                    </button>
+                  </th>
+                  <th className="hidden px-2.5 py-2.5 text-right md:table-cell">Trend</th>
                   <th className="py-2.5 pl-2 pr-4 text-right">İşlem</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {filteredQuotes.length === 0 ? (
+                {visibleQuotes.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-10 text-center text-ink-faint">
+                    <td colSpan={8} className="py-10 text-center text-ink-faint">
                       Eşleşen varlık bulunamadı.
                     </td>
                   </tr>
                 ) : (
-                  filteredQuotes.map((q) => {
+                  visibleQuotes.map((q) => {
                     const buy = currency === "TRY" ? q.buyTRY : q.buyUSD;
                     const sell = currency === "TRY" ? q.sellTRY : q.sellUSD;
+                    const vol = currency === "TRY" ? q.volume24hTRY : q.volume24hUSD;
+                    const mcap = (currency === "TRY" ? q.marketCapTRY : q.marketCapUSD) ?? 0;
                     const isPos = q.changePct24h >= 0;
                     const isFav = watchlist.includes(q.symbol);
 
@@ -565,27 +699,33 @@ export function MarketsDashboard() {
                               href={`/grafik?symbol=${encodeURIComponent(q.symbol)}`}
                               className="min-w-0"
                             >
-                              <div className="flex items-center gap-2">
-                                <span className="font-semibold text-ink group-hover:text-accent">
+                              <div className="flex items-center gap-1.5">
+                                <span className="truncate font-semibold text-ink group-hover:text-accent">
                                   {q.name}
                                 </span>
-                                <span className="rounded bg-subtle px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase text-ink-muted">
+                                <span className="shrink-0 rounded bg-subtle px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase text-ink-muted">
                                   {CATEGORY_SHORT[q.category]}
                                 </span>
+                                {q.source === "LIVE" ? (
+                                  <span
+                                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-up"
+                                    title="Canlı veri akışı"
+                                  />
+                                ) : null}
                               </div>
                               <p className="font-mono text-[10px] text-ink-faint">
-                                {q.shortCode} · Makas %{q.spreadPct.toFixed(2)}
+                                {q.shortCode} · {q.sector} · Makas %{q.spreadPct.toFixed(2)}
                               </p>
                             </Link>
                           </div>
                         </td>
-                        <td className="px-3 py-2.5 text-right font-mono text-ink-muted tabular-nums">
+                        <td className="px-2.5 py-2.5 text-right font-mono text-ink-muted tabular-nums">
                           {formatPrice(buy, currency)}
                         </td>
-                        <td className="px-3 py-2.5 text-right font-mono font-semibold text-ink tabular-nums">
+                        <td className="px-2.5 py-2.5 text-right font-mono font-semibold text-ink tabular-nums">
                           {formatPrice(sell, currency)}
                         </td>
-                        <td className="px-3 py-2.5 text-right">
+                        <td className="px-2.5 py-2.5 text-right">
                           <span
                             className={`inline-block rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
                               isPos ? "bg-up-soft text-up" : "bg-down-soft text-down"
@@ -594,13 +734,32 @@ export function MarketsDashboard() {
                             {formatPercent(q.changePct24h)}
                           </span>
                         </td>
-                        <td className="hidden px-3 py-2.5 text-right md:table-cell">
+                        <td className="hidden px-2.5 py-2.5 text-right font-mono text-[11px] text-ink-muted tabular-nums sm:table-cell">
+                          {formatCompactMoney(vol, currency)}
+                        </td>
+                        <td className="hidden px-2.5 py-2.5 text-right font-mono tabular-nums lg:table-cell">
+                          {mcap > 0 ? (
+                            <div>
+                              <p className="text-[11px] font-medium text-ink">
+                                {formatCompactMoney(mcap, currency)}
+                              </p>
+                              {q.peRatio ? (
+                                <p className="text-[10px] text-ink-faint">
+                                  F/K {q.peRatio.toFixed(1)}x
+                                </p>
+                              ) : null}
+                            </div>
+                          ) : (
+                            <span className="text-[10px] text-ink-faint">—</span>
+                          )}
+                        </td>
+                        <td className="hidden px-2.5 py-2.5 text-right md:table-cell">
                           <div className="inline-flex justify-end">
                             <Sparkline
                               data={q.sparkline}
                               positive={isPos}
-                              width={76}
-                              height={22}
+                              width={68}
+                              height={20}
                             />
                           </div>
                         </td>
@@ -629,6 +788,26 @@ export function MarketsDashboard() {
               </tbody>
             </table>
           </div>
+
+          {activeTab === "ALL" &&
+          selectedSector === "ALL" &&
+          searchQuery.trim().length === 0 &&
+          filteredQuotes.length > 30 ? (
+            <div className="flex items-center justify-between border-t border-line bg-subtle/40 px-4 py-2.5">
+              <span className="font-mono text-[11px] text-ink-faint">
+                Gösterilen: {visibleQuotes.length} / {filteredQuotes.length} varlık
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowAllRows((v) => !v)}
+                className="rounded-md border border-line-strong bg-panel px-3 py-1 text-xs font-semibold text-ink transition hover:border-accent hover:text-accent"
+              >
+                {showAllRows
+                  ? "İlk 30 Varlığı Göster"
+                  : `Tüm ${filteredQuotes.length} Varlığı Göster`}
+              </button>
+            </div>
+          ) : null}
         </section>
 
         {/* Right Column: Converter + Latest Headlines */}
@@ -722,7 +901,11 @@ export function MarketsDashboard() {
                         ? "$"
                         : convTo === "EUR"
                           ? "€"
-                          : quoteMap.get(convTo)?.unit ?? convTo}
+                          : convTo === "GBP"
+                            ? "£"
+                            : convTo === "CHF"
+                              ? "CHF"
+                              : quoteMap.get(convTo)?.unit ?? convTo}
                   </span>
                 </p>
               </div>

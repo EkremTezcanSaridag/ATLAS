@@ -160,7 +160,7 @@ function getCuratedFallbackNews(): NewsItem[] {
       url: "https://www.gold.org",
       category: "ALTIN",
       sentiment: "POZITIF",
-      publishedAt: new Date(now - 1000 * 60 * 35).toISOString(),
+      publishedAt: new Date(now - 1000 * 60 * 25).toISOString(),
       isLiveRss: false,
     },
     {
@@ -172,7 +172,7 @@ function getCuratedFallbackNews(): NewsItem[] {
       url: "https://www.tcmb.gov.tr",
       category: "MAKRO",
       sentiment: "NOTR",
-      publishedAt: new Date(now - 1000 * 60 * 80).toISOString(),
+      publishedAt: new Date(now - 1000 * 60 * 65).toISOString(),
       isLiveRss: false,
     },
     {
@@ -184,43 +184,43 @@ function getCuratedFallbackNews(): NewsItem[] {
       url: "https://www.federalreserve.gov",
       category: "MAKRO",
       sentiment: "TEMKINLI",
-      publishedAt: new Date(now - 1000 * 60 * 140).toISOString(),
+      publishedAt: new Date(now - 1000 * 60 * 110).toISOString(),
       isLiveRss: false,
     },
     {
       id: "curated-4",
       title: "Bitcoin ve Ethereum spot ETF girişleri kripto piyasasında likiditeyi artırıyor",
       summary:
-        "Kurumsal talep ve zincir üstü borsa rezervlerindeki azalış, BTC başta olmak üzere büyük piyasa değerli kripto varlıklarda volatiliteyi canlı tutuyor.",
+        "Kurumsal talep ve zincir üstü borsa rezervlerindeki azalış, BTC ve ETH başta olmak üzere ilk 30 kripto varlıkta işlem hacmini canlı tutuyor.",
       source: "Atlas Kripto Özeti",
       url: "https://coinmarketcap.com",
       category: "KRIPTO",
       sentiment: "POZITIF",
-      publishedAt: new Date(now - 1000 * 60 * 195).toISOString(),
+      publishedAt: new Date(now - 1000 * 60 * 155).toISOString(),
       isLiveRss: false,
     },
     {
       id: "curated-5",
-      title: "BIST 30'da havacılık ve savunma hisseleri bilanço beklentileriyle öne çıkıyor",
+      title: "BIST 30'da havacılık, bankacılık ve savunma hisseleri hacim liderliğini koruyor",
       summary:
-        "Yabancı takas oranı ve ihracat ağırlıklı şirketlerin döviz bazlı gelir yapısı, endeks genelinde seçici hisse hareketlerini destekliyor.",
+        "THYAO, ASELS ve özel bankalarda artan yabancı takas ilgisi ile döviz bazlı ihracat gelirleri endeks içi seçici alımları destekliyor.",
       source: "Atlas Borsa Notu",
       url: "https://www.borsaistanbul.com",
       category: "BORSA",
       sentiment: "POZITIF",
-      publishedAt: new Date(now - 1000 * 60 * 260).toISOString(),
+      publishedAt: new Date(now - 1000 * 60 * 210).toISOString(),
       isLiveRss: false,
     },
     {
       id: "curated-6",
       title: "Yapay zekâ veri merkezi yatırımları ABD yarı iletken hisselerini gündemde tutuyor",
       summary:
-        "Bulut sağlayıcılarının artan sermaye harcamaları NVIDIA ve büyük teknoloji şirketlerinin kârlılık tahminlerine pozitif yansıyor.",
+        "Bulut sağlayıcılarının artan sermaye harcamaları NVIDIA, Broadcom ve AMD'nin veri merkezi gelir tahminlerine pozitif yansıyor.",
       source: "Atlas Global",
       url: "https://finance.yahoo.com",
       category: "BORSA",
       sentiment: "POZITIF",
-      publishedAt: new Date(now - 1000 * 60 * 320).toISOString(),
+      publishedAt: new Date(now - 1000 * 60 * 265).toISOString(),
       isLiveRss: false,
     },
     {
@@ -232,11 +232,83 @@ function getCuratedFallbackNews(): NewsItem[] {
       url: "https://www.silverinstitute.org",
       category: "ALTIN",
       sentiment: "POZITIF",
-      publishedAt: new Date(now - 1000 * 60 * 410).toISOString(),
+      publishedAt: new Date(now - 1000 * 60 * 320).toISOString(),
       isLiveRss: false,
     },
     {
       id: "curated-8",
+      title: "Solana, Sui ve Layer-2 ağlarında zincir üstü DEX hacimleri yeni eşikleri test ediyor",
+      summary:
+        "Düşük işlem ücreti sunan yeni nesil akıllı sözleşme ağlarında kilitli toplam değer (TVL) artışı altcoin rotasyonunu destekliyor.",
+      source: "Atlas Kripto Özeti",
+      url: "https://defillama.com",
+      category: "KRIPTO",
+      sentiment: "POZITIF",
+      publishedAt: new Date(now - 1000 * 60 * 380).toISOString(),
+      isLiveRss: false,
+    },
+    {
+      id: "curated-9",
+      title: "BIST otomotiv ve demir-çelik sektörlerinde Avrupa ihracat siparişleri izleniyor",
+      summary:
+        "Euro Bölgesi imalat PMI verilerindeki toparlanma sinyalleri FROTO, TOASO ve EREGL gibi ihracatçı sanayi şirketleri için katalizör oluşturuyor.",
+      source: "Atlas Borsa Notu",
+      url: "https://www.kap.org.tr",
+      category: "BORSA",
+      sentiment: "NOTR",
+      publishedAt: new Date(now - 1000 * 60 * 440).toISOString(),
+      isLiveRss: false,
+    },
+    {
+      id: "curated-10",
+      title: "Türkiye 5 yıllık CDS risk primi 250 baz puan bandında dengeli seyrini koruyor",
+      summary:
+        "Düşük seyreden ülke risk primi hem Eurobond getirilerinde iyileşme sağlıyor hem de bankacılık sektörünün dış borçlanma maliyetlerini azaltıyor.",
+      source: "Atlas Makro Masası",
+      url: "https://www.hmb.gov.tr",
+      category: "MAKRO",
+      sentiment: "POZITIF",
+      publishedAt: new Date(now - 1000 * 60 * 500).toISOString(),
+      isLiveRss: false,
+    },
+    {
+      id: "curated-11",
+      title: "Brent petrolde OPEC+ arz disiplini ve küresel talep görünümü fiyatları dengeliyor",
+      summary:
+        "Enerji emtialarındaki görece sakin seyir rafineri marjları (TUPRS) ve havayolu yakıt maliyetleri (THYAO, PGSUS) açısından yakından takip ediliyor.",
+      source: "Atlas Emtia Masası",
+      url: "https://www.eia.gov",
+      category: "MAKRO",
+      sentiment: "NOTR",
+      publishedAt: new Date(now - 1000 * 60 * 560).toISOString(),
+      isLiveRss: false,
+    },
+    {
+      id: "curated-12",
+      title: "Wall Street bilanço sezonunda bulut yazılım ve ödeme devleri güçlü marj açıkladı",
+      summary:
+        "Microsoft, Oracle, Visa ve Mastercard gibi yüksek nakit akışına sahip şirketler S&P 500 kârlılık ortalamasını yukarı taşıyor.",
+      source: "Atlas Global",
+      url: "https://finance.yahoo.com",
+      category: "BORSA",
+      sentiment: "POZITIF",
+      publishedAt: new Date(now - 1000 * 60 * 620).toISOString(),
+      isLiveRss: false,
+    },
+    {
+      id: "curated-13",
+      title: "Kripto türev piyasalarında fonlama oranları nötr bölgeye geriledi",
+      summary:
+        "Aşırı kaldıraçlı uzun pozisyonların temizlenmesiyle spot piyasa odaklı daha sağlıklı fiyat keşfi öne çıkıyor; yatırımcılar destek bölgelerini izliyor.",
+      source: "Atlas Kripto Özeti",
+      url: "https://www.binance.com",
+      category: "KRIPTO",
+      sentiment: "TEMKINLI",
+      publishedAt: new Date(now - 1000 * 60 * 690).toISOString(),
+      isLiveRss: false,
+    },
+    {
+      id: "curated-14",
       title: "Kuyumcularda alış-satış makası yüksek oynaklık günlerinde genişleyebiliyor",
       summary:
         "Kısa vadeli al-sat yerine kademeli birikim yapan yatırımcılar için 24 ayar gram altın ile 22 ayar işçilikli ürünler arasındaki makas farkı kritik önem taşıyor.",
@@ -244,7 +316,7 @@ function getCuratedFallbackNews(): NewsItem[] {
       url: "#",
       category: "ALTIN",
       sentiment: "TEMKINLI",
-      publishedAt: new Date(now - 1000 * 60 * 520).toISOString(),
+      publishedAt: new Date(now - 1000 * 60 * 760).toISOString(),
       isLiveRss: false,
     },
   ];
@@ -269,6 +341,16 @@ function buildUpcomingCalendar(): EconomicEvent[] {
     },
     {
       id: "ev-2",
+      dateLabel: formatFutureDate(3),
+      timeLabel: "10:00",
+      country: "TR",
+      title: "TÜİK Sanayi Üretim Endeksi (Yıllık)",
+      impact: "ORTA",
+      forecast: "%3,4",
+      previous: "%2,9",
+    },
+    {
+      id: "ev-3",
       dateLabel: formatFutureDate(4),
       timeLabel: "15:30",
       country: "US",
@@ -278,17 +360,27 @@ function buildUpcomingCalendar(): EconomicEvent[] {
       previous: "%2,7",
     },
     {
-      id: "ev-3",
+      id: "ev-4",
+      dateLabel: formatFutureDate(6),
+      timeLabel: "15:30",
+      country: "US",
+      title: "ABD Çekirdek PCE Fiyat Endeksi (Fed Enflasyon Göstergesi)",
+      impact: "YUKSEK",
+      forecast: "%2,5",
+      previous: "%2,6",
+    },
+    {
+      id: "ev-5",
       dateLabel: formatFutureDate(7),
       timeLabel: "21:00",
       country: "US",
-      title: "Fed FOMC Faiz Kararı ve Powell Basın Toplantısı",
+      title: "Fed FOMC Faiz Kararı ve Basın Toplantısı",
       impact: "YUKSEK",
       forecast: "%3,75",
       previous: "%3,75",
     },
     {
-      id: "ev-4",
+      id: "ev-6",
       dateLabel: formatFutureDate(9),
       timeLabel: "10:00",
       country: "TR",
@@ -298,7 +390,7 @@ function buildUpcomingCalendar(): EconomicEvent[] {
       previous: "%25,4",
     },
     {
-      id: "ev-5",
+      id: "ev-7",
       dateLabel: formatFutureDate(11),
       timeLabel: "15:15",
       country: "EU",
@@ -308,7 +400,27 @@ function buildUpcomingCalendar(): EconomicEvent[] {
       previous: "%2,50",
     },
     {
-      id: "ev-6",
+      id: "ev-8",
+      dateLabel: formatFutureDate(12),
+      timeLabel: "10:00",
+      country: "TR",
+      title: "TÜİK İşgücü İstatistikleri (İşsizlik Oranı)",
+      impact: "ORTA",
+      forecast: "%8,5",
+      previous: "%8,6",
+    },
+    {
+      id: "ev-9",
+      dateLabel: formatFutureDate(13),
+      timeLabel: "15:30",
+      country: "US",
+      title: "ABD GSYH (GDP) Çeyreklik Büyüme (Yıllıklandırılmış)",
+      impact: "YUKSEK",
+      forecast: "%2,4",
+      previous: "%2,3",
+    },
+    {
+      id: "ev-10",
       dateLabel: formatFutureDate(14),
       timeLabel: "15:30",
       country: "US",
@@ -340,8 +452,8 @@ export async function getMacroOverview(): Promise<MacroOverviewResponse> {
     rssLiveCount = liveItems.length;
     const fallback = getCuratedFallbackNews();
 
-    // Combine live RSS with fallback if fewer than 6 live items arrived
-    const combined = liveItems.length >= 6 ? liveItems.slice(0, 14) : [...liveItems, ...fallback].slice(0, 12);
+    const combined =
+      liveItems.length >= 8 ? liveItems.slice(0, 16) : [...liveItems, ...fallback].slice(0, 14);
     combined.sort(
       (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
     );
@@ -351,7 +463,14 @@ export async function getMacroOverview(): Promise<MacroOverviewResponse> {
 
   const gramAltin = snapshot.quotes.find((q) => q.symbol === "GRAMALTIN");
   const xau = snapshot.quotes.find((q) => q.symbol === "XAUUSD");
+  const xag = snapshot.quotes.find((q) => q.symbol === "XAGUSD");
   const btc = snapshot.quotes.find((q) => q.symbol === "BTCUSDT");
+  const xu100 = snapshot.quotes.find((q) => q.symbol === "XU100.IS");
+  const spx = snapshot.quotes.find((q) => q.symbol === "SPX");
+  const brent = snapshot.quotes.find((q) => q.symbol === "BRENT");
+
+  const goldSilverRatio =
+    xau && xag && xag.priceUSD > 0 ? xau.priceUSD / xag.priceUSD : 84.5;
 
   const sortedByMove = [...snapshot.quotes].sort((a, b) => b.changePct24h - a.changePct24h);
   const topGainer = sortedByMove[0];
@@ -409,6 +528,54 @@ export async function getMacroOverview(): Promise<MacroOverviewResponse> {
       description: "Yurt içi gram altın, gümüş ve yabancı hisse TL değerlemesinin ana çarpanı.",
     },
     {
+      id: "eur-try",
+      title: "EUR / TRY Kuru",
+      value: `${snapshot.fx.eurTry.toFixed(2).replace(".", ",")} ₺`,
+      changeLabel: `Parite ${snapshot.fx.eurUsd.toFixed(4).replace(".", ",")}`,
+      trend: snapshot.fx.usdTryChangePct >= 0 ? "UP" : "DOWN",
+      region: "TR",
+      source: snapshot.mode === "SIMULATED" ? "Hibrit Akış" : "Canlı Kur",
+      description: "Avrupa ihracatçısı BIST sanayi hisseleri için kritik kur göstergesi.",
+    },
+    {
+      id: "bist-100",
+      title: "BIST 100 Endeksi",
+      value: xu100
+        ? xu100.priceTRY.toLocaleString("tr-TR", { maximumFractionDigits: 0 })
+        : "11.420",
+      changeLabel: xu100
+        ? `${xu100.changePct24h >= 0 ? "+" : ""}%${xu100.changePct24h.toFixed(2).replace(".", ",")}`
+        : "+%0,85",
+      trend: (xu100?.changePct24h ?? 0) >= 0 ? "UP" : "DOWN",
+      region: "TR",
+      source: "Borsa İstanbul",
+      description: "Borsa İstanbul ana gösterge hisse senedi endeksi.",
+    },
+    {
+      id: "sp-500",
+      title: "S&P 500 Endeksi",
+      value: spx
+        ? spx.priceUSD.toLocaleString("tr-TR", { maximumFractionDigits: 0 })
+        : "6.420",
+      changeLabel: spx
+        ? `${spx.changePct24h >= 0 ? "+" : ""}%${spx.changePct24h.toFixed(2).replace(".", ",")}`
+        : "+%0,52",
+      trend: (spx?.changePct24h ?? 0) >= 0 ? "UP" : "DOWN",
+      region: "US",
+      source: "S&P Dow Jones",
+      description: "ABD'nin en büyük 500 şirketini izleyen küresel risk iştahı göstergesi.",
+    },
+    {
+      id: "tr-cds",
+      title: "Türkiye 5Y CDS Primi",
+      value: "254 bp",
+      changeLabel: "-4 bp",
+      trend: "DOWN",
+      region: "TR",
+      source: "Piyasa",
+      description: "Ülke risk primi; düşük seyri yabancı sermaye akışı ve bankacılık çarpanlarını destekler.",
+    },
+    {
       id: "dxy",
       title: "Dolar Endeksi (DXY)",
       value: "103,42",
@@ -421,36 +588,38 @@ export async function getMacroOverview(): Promise<MacroOverviewResponse> {
     {
       id: "brent",
       title: "Brent Petrol",
-      value: "$74,85",
-      changeLabel: "+%0,68",
-      trend: "UP",
+      value: brent ? `$${brent.priceUSD.toFixed(2).replace(".", ",")}` : "$74,85",
+      changeLabel: brent
+        ? `${brent.changePct24h >= 0 ? "+" : ""}%${brent.changePct24h.toFixed(2).replace(".", ",")}`
+        : "+%0,68",
+      trend: (brent?.changePct24h ?? 0) >= 0 ? "UP" : "DOWN",
       region: "GLOBAL",
       source: "ICE Brent",
       description: "Küresel enerji maliyetleri ve enflasyon beklentilerinin öncü emtia göstergesi.",
     },
     {
-      id: "xau-macro",
-      title: "Ons Altın (XAU/USD)",
-      value: xau ? `$${xau.priceUSD.toLocaleString("tr-TR", { maximumFractionDigits: 2 })}` : "$4.360",
-      changeLabel: xau ? `${xau.changePct24h >= 0 ? "+" : ""}%${xau.changePct24h.toFixed(2).replace(".", ",")}` : "+%0,45",
-      trend: (xau?.changePct24h ?? 0) >= 0 ? "UP" : "DOWN",
+      id: "xau-xag-ratio",
+      title: "Altın / Gümüş Rasyosu",
+      value: goldSilverRatio.toFixed(1).replace(".", ","),
+      changeLabel: xau ? `Ons $${xau.priceUSD.toLocaleString("tr-TR", { maximumFractionDigits: 0 })}` : "Spot",
+      trend: goldSilverRatio > 85 ? "UP" : "DOWN",
       region: "GLOBAL",
       source: "Spot Emtia",
-      description: "Küresel güvenli liman talebinin ve reel faiz beklentilerinin barometresi.",
+      description: "1 ons altın almak için gereken ons gümüş miktarı; tarihsel ortalama 65-75 bandındadır.",
     },
   ];
 
   const dailyBriefing = {
-    headline: "Günün Piyasa & Makro Özeti",
+    headline: `Günün Piyasa & Makro Özeti (${snapshot.quotes.length} Varlık İzleniyor)`,
     bullets: [
       gramAltin
-        ? `Gram altın ${gramAltin.priceTRY.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} ₺ bandında (%${gramAltin.changePct24h.toFixed(2).replace(".", ",")}); ons altın ve USD/TRY dengesi izleniyor.`
+        ? `Gram altın ${gramAltin.priceTRY.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} ₺ bandında (%${gramAltin.changePct24h.toFixed(2).replace(".", ",")}); Altın/Gümüş rasyosu ${goldSilverRatio.toFixed(1).replace(".", ",")} seviyesinde.`
         : "Kıymetli madenlerde ons ve kur kaynaklı dengeli seyir sürüyor.",
       btc
-        ? `Kripto cephesinde Bitcoin $${btc.priceUSD.toLocaleString("tr-TR", { maximumFractionDigits: 0 })} seviyesinde (%${btc.changePct24h.toFixed(2).replace(".", ",")}) işlem görüyor.`
+        ? `Kripto cephesinde Bitcoin $${btc.priceUSD.toLocaleString("tr-TR", { maximumFractionDigits: 0 })} seviyesinde (%${btc.changePct24h.toFixed(2).replace(".", ",")}); 30 majör parite canlı akışla takip ediliyor.`
         : "Kripto piyasasında majör varlıklarda likidite korunuyor.",
       topGainer && topLoser
-        ? `Takip edilen varlıklar arasında günün öne çıkan yükseleni ${topGainer.shortCode} (+%${topGainer.changePct24h.toFixed(2).replace(".", ",")}), en çok geri çekileni ${topLoser.shortCode} (%${topLoser.changePct24h.toFixed(2).replace(".", ",")}).`
+        ? `Takip edilen ${snapshot.quotes.length} varlık arasında günün lideri ${topGainer.shortCode} (+%${topGainer.changePct24h.toFixed(2).replace(".", ",")}), en çok geri çekileni ${topLoser.shortCode} (%${topLoser.changePct24h.toFixed(2).replace(".", ",")}).`
         : "BIST ve ABD endekslerinde seçici hisse bazlı hareketler izleniyor.",
     ],
     updatedAt: snapshot.updatedAt,

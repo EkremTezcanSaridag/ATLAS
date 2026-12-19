@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Calculator, RefreshCw, Scale, ShieldAlert, TrendingUp } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
-import { ASSET_CATALOG } from "@/lib/assets";
+import { ASSET_CATALOG, CATEGORY_LABELS } from "@/lib/assets";
 import { formatNumber, formatPercent, formatPrice, formatQuantity } from "@/lib/format";
 import { apiFetch, type SimulationSeriesResult } from "@/lib/client-api";
 
@@ -307,14 +307,23 @@ export default function ToolsStudioPage() {
                     {[
                       "GRAMALTIN",
                       "XAUUSD",
-                      "GRAMGUMUS",
+                      "XAGUSD",
                       "BTCUSDT",
                       "ETHUSDT",
+                      "SOLUSDT",
+                      "XU100.IS",
+                      "SPX",
+                      "USDTRY",
                       "THYAO.IS",
                       "ASELS.IS",
+                      "GARAN.IS",
+                      "FROTO.IS",
                       "TUPRS.IS",
                       "NVDA",
                       "AAPL",
+                      "MSFT",
+                      "TSLA",
+                      "AMZN",
                     ].map((sym) => {
                       const asset = ASSET_CATALOG.find((a) => a.symbol === sym);
                       const selected = simSymbols.includes(sym);
@@ -333,6 +342,27 @@ export default function ToolsStudioPage() {
                         </button>
                       );
                     })}
+                  </div>
+                  <div className="mt-2">
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        if (e.target.value) toggleSimSymbol(e.target.value);
+                      }}
+                      aria-label="Katalogdan varlık ekle"
+                      className="fw-input py-1.5 text-xs"
+                    >
+                      <option value="">+ Tüm 113 varlıktan simülasyona ekle...</option>
+                      {(["METAL", "CRYPTO", "BIST", "US_STOCK", "INDEX_FX"] as const).map((cat) => (
+                        <optgroup key={cat} label={CATEGORY_LABELS[cat]}>
+                          {ASSET_CATALOG.filter((a) => a.category === cat).map((a) => (
+                            <option key={a.symbol} value={a.symbol}>
+                              {a.shortCode} — {a.name} ({a.sector})
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
                   </div>
                 </div>
               </div>
@@ -581,10 +611,14 @@ export default function ToolsStudioPage() {
                 onChange={(e) => loadLiveIntoRR(e.target.value)}
                 className="fw-input text-xs"
               >
-                {ASSET_CATALOG.map((a) => (
-                  <option key={a.symbol} value={a.symbol}>
-                    {a.shortCode} — {a.name}
-                  </option>
+                {(["METAL", "CRYPTO", "BIST", "US_STOCK", "INDEX_FX"] as const).map((cat) => (
+                  <optgroup key={cat} label={CATEGORY_LABELS[cat]}>
+                    {ASSET_CATALOG.filter((a) => a.category === cat).map((a) => (
+                      <option key={a.symbol} value={a.symbol}>
+                        {a.shortCode} — {a.name}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
             </div>

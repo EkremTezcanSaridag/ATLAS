@@ -8,9 +8,15 @@ export function formatPrice(
   const abs = Math.abs(value);
   let maxFrac = 2;
   let minFrac = 2;
-  if (abs > 0 && abs < 1) {
-    maxFrac = 4;
+  if (abs > 0 && abs < 0.001) {
+    maxFrac = 7;
+    minFrac = 6;
+  } else if (abs >= 0.001 && abs < 0.1) {
+    maxFrac = 5;
     minFrac = 4;
+  } else if (abs >= 0.1 && abs < 1) {
+    maxFrac = 4;
+    minFrac = 3;
   } else if (abs >= 1 && abs < 10) {
     maxFrac = 3;
     minFrac = 2;
@@ -25,6 +31,36 @@ export function formatPrice(
   }).format(value);
 
   return currency === "TRY" ? `${formatted} ₺` : `$${formatted}`;
+}
+
+export function formatCompactMoney(
+  value: number | undefined,
+  currency: "TRY" | "USD" = "USD"
+): string {
+  if (value === undefined || !Number.isFinite(value) || value <= 0) return "—";
+  const abs = Math.abs(value);
+  let scaled = value;
+  let suffix = "";
+  if (abs >= 1e12) {
+    scaled = value / 1e12;
+    suffix = " Tr";
+  } else if (abs >= 1e9) {
+    scaled = value / 1e9;
+    suffix = " Mr";
+  } else if (abs >= 1e6) {
+    scaled = value / 1e6;
+    suffix = " Mn";
+  } else if (abs >= 1e3) {
+    scaled = value / 1e3;
+    suffix = " B";
+  }
+
+  const num = new Intl.NumberFormat("tr-TR", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: scaled >= 100 ? 0 : 2,
+  }).format(scaled);
+
+  return currency === "TRY" ? `${num}${suffix} ₺` : `$${num}${suffix}`;
 }
 
 export function formatNumber(value: number, decimals = 2): string {

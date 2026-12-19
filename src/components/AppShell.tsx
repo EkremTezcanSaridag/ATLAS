@@ -47,13 +47,20 @@ const TICKER_SYMBOLS = [
   "GRAMALTIN",
   "XAUUSD",
   "GRAMGUMUS",
+  "XU100.IS",
+  "SPX",
   "BTCUSDT",
   "ETHUSDT",
   "SOLUSDT",
+  "XRPUSDT",
+  "AVAXUSDT",
   "THYAO.IS",
   "ASELS.IS",
+  "GARAN.IS",
+  "FROTO.IS",
   "NVDA",
   "AAPL",
+  "TSLA",
 ];
 
 function BrandLogo() {
@@ -125,9 +132,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         (item) =>
           item.symbol.toLowerCase().includes(q) ||
           item.shortCode.toLowerCase().includes(q) ||
-          item.name.toLowerCase().includes(q)
+          item.name.toLowerCase().includes(q) ||
+          item.sector.toLowerCase().includes(q)
       )
-      .slice(0, 6);
+      .slice(0, 10);
   }, [quickSearch, snapshot]);
 
   const sidebarWatchQuotes = useMemo(() => {
@@ -369,11 +377,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   onFocus={() => setSearchFocused(true)}
                   onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
                   onChange={(e) => setQuickSearch(e.target.value)}
-                  placeholder="Hızlı sembol aç (Gram, BTC, THYAO, NVDA)..."
+                  placeholder="113 varlıkta ara (BTC, THYAO, NVDA, BIST100)..."
                   className="w-full rounded-md border border-line bg-subtle py-1.5 pl-8 pr-3 text-xs text-ink placeholder-ink-faint outline-none focus:border-accent"
                 />
                 {searchFocused && searchResults.length > 0 ? (
-                  <div className="absolute left-0 right-0 top-full z-40 mt-1 overflow-hidden rounded-lg border border-line-strong bg-panel shadow-xl">
+                  <div className="absolute left-0 right-0 top-full z-40 mt-1 max-h-80 overflow-y-auto rounded-lg border border-line-strong bg-panel shadow-xl">
                     {searchResults.map((item) => {
                       const p = currency === "TRY" ? item.priceTRY : item.priceUSD;
                       const pos = item.changePct24h >= 0;
@@ -387,13 +395,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             setSearchFocused(false);
                             router.push(`/grafik?symbol=${encodeURIComponent(item.symbol)}`);
                           }}
-                          className="flex w-full items-center justify-between px-3 py-2 text-left text-xs hover:bg-elevated"
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs hover:bg-elevated"
                         >
-                          <div>
-                            <span className="font-mono font-bold text-ink">{item.shortCode}</span>
-                            <span className="ml-2 text-ink-muted">{item.name}</span>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-mono font-bold text-ink">{item.shortCode}</span>
+                              <span className="truncate text-ink-muted">{item.name}</span>
+                            </div>
+                            <p className="font-mono text-[10px] text-ink-faint">{item.sector}</p>
                           </div>
-                          <div className="font-mono tabular-nums">
+                          <div className="shrink-0 text-right font-mono tabular-nums">
                             <span className="text-ink">{formatPrice(p, currency)}</span>
                             <span className={`ml-2 ${pos ? "text-up" : "text-down"}`}>
                               {formatPercent(item.changePct24h)}
