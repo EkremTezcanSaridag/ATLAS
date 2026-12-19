@@ -71,7 +71,7 @@ function MacroNewsContent() {
   }, [selectedNewsId, data]);
 
   if (selectedArticle) {
-    const sent = SENTIMENT_STYLE[selectedArticle.sentiment];
+    const sent = SENTIMENT_STYLE[selectedArticle.sentiment] ?? SENTIMENT_STYLE.NOTR;
     return (
       <div className="mx-auto max-w-3xl space-y-4">
         <button
@@ -143,7 +143,7 @@ function MacroNewsContent() {
   }, [selectedNewsId, data]);
 
   if (selectedArticle) {
-    const sent = SENTIMENT_STYLE[selectedArticle.sentiment];
+    const sent = SENTIMENT_STYLE[selectedArticle.sentiment] ?? SENTIMENT_STYLE.NOTR;
     return (
       <div className="mx-auto max-w-3xl space-y-4">
         <button
@@ -356,7 +356,7 @@ function MacroNewsContent() {
   }, [selectedNewsId, data]);
 
   if (selectedArticle) {
-    const sent = SENTIMENT_STYLE[selectedArticle.sentiment];
+    const sent = SENTIMENT_STYLE[selectedArticle.sentiment] ?? SENTIMENT_STYLE.NOTR;
     return (
       <div className="mx-auto max-w-3xl space-y-4">
         <button
