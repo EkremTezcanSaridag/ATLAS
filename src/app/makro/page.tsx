@@ -180,7 +180,7 @@ function MacroNewsContent() {
                 {brief ? (
                   <span className="inline-flex items-center gap-1 rounded bg-accent-soft px-2 py-0.5 text-[10px] font-bold text-accent">
                     <Sparkles className="h-3 w-3" />
-                    {brief.poweredBy === "GROQ_AI" ? "Groq AI Detaylı Analiz" : "Atlas Analiz"}
+                    {brief.poweredBy === "GROQ_AI" ? "Atlas AI Detaylı Analiz" : "Atlas Analiz"}
                   </span>
                 ) : null}
               </div>

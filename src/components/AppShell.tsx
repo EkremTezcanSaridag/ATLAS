@@ -397,7 +397,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   onFocus={() => setSearchFocused(true)}
                   onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
                   onChange={(e) => setQuickSearch(e.target.value)}
-                  placeholder="113 varlıkta ara (BTC, THYAO, NVDA, BIST100)..."
+                  placeholder="191 varlıkta ara (BTC, THYAO, NVDA, BIST100)..."
                   className="w-full rounded-md border border-line bg-subtle py-1.5 pl-8 pr-3 text-xs text-ink placeholder-ink-faint outline-none focus:border-accent"
                 />
                 {searchFocused && searchResults.length > 0 ? (

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { KeyRound, Send, Settings2, X } from "lucide-react";
+import { Send, X } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { IS_STATIC_MODE } from "@/lib/client-api";
 import { formatCompactMoney, formatPercent, formatPrice } from "@/lib/format";
@@ -116,7 +116,6 @@ function AtlasMascot({
 export function AtlasAiWidget() {
   const { currency, snapshot } = useApp();
   const [open, setOpen] = useState(false);
-  const [showKeyBox, setShowKeyBox] = useState(false);
   const [groqKey, setGroqKey] = useState("");
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -124,7 +123,7 @@ export function AtlasAiWidget() {
     {
       id: "welcome",
       role: "assistant",
-      text: "Selam! Ben Atlas Maskot. 191 varlığın canlı verilerini anlık okuyorum. İstersen sağ üstteki ayar ikonundan ücretsiz Groq API anahtarını bağlayıp Llama 3.3 ile de konuşabilirsin!",
+      text: "Merhaba! Ben Atlas AI. 191 varlığın canlı fiyat, hacim ve piyasa hareketlerini anlık takip ediyorum. Hisse, kripto, altın veya genel piyasa hakkında dilediğini sorabilirsin.",
     },
   ]);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -147,14 +146,6 @@ export function AtlasAiWidget() {
       if (saved) setGroqKey(saved);
     } catch {}
   }, []);
-
-  const saveGroqKey = (val: string) => {
-    setGroqKey(val);
-    try {
-      if (val.trim()) localStorage.setItem(GROQ_KEY_STORAGE, val.trim());
-      else localStorage.removeItem(GROQ_KEY_STORAGE);
-    } catch {}
-  };
 
   const quotes = useMemo(() => snapshot?.quotes ?? [], [snapshot]);
 
@@ -411,51 +402,19 @@ export function AtlasAiWidget() {
             <div className="flex items-center gap-2.5">
               <AtlasMascot size={36} mood={loading ? "thinking" : messages.length > 1 ? "happy" : "idle"} />
               <div>
-                <p className="text-xs font-bold text-ink">Atlas AI Maskot</p>
-                <p className="font-mono text-[9px] text-up">
-                  {groqKey.trim() ? "● Groq Llama 3.3 Bağlı" : "● 191 Varlık Canlı Bağlı"}
-                </p>
+                <p className="text-xs font-bold text-ink">Atlas AI</p>
+                <p className="font-mono text-[9px] text-up">● Canlı Piyasa Asistanı · 191 Varlık</p>
               </div>
             </div>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setShowKeyBox((v) => !v)}
-                className={`rounded p-1.5 transition ${
-                  groqKey.trim()
-                    ? "text-up hover:bg-elevated"
-                    : "text-ink-faint hover:bg-elevated hover:text-ink"
-                }`}
-                title="Groq API Anahtarı Bağla"
-              >
-                <Settings2 className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="rounded p-1 text-ink-faint hover:bg-elevated hover:text-ink"
-                aria-label="Kapat"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="rounded p-1 text-ink-faint hover:bg-elevated hover:text-ink"
+              aria-label="Kapat"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
-
-          {showKeyBox ? (
-            <div className="border-b border-line bg-elevated/70 p-2.5 text-[11px]">
-              <div className="mb-1 flex items-center gap-1.5 font-semibold text-ink">
-                <KeyRound className="h-3 w-3 text-accent" />
-                <span>Groq API Anahtarı (İsteğe Bağlı)</span>
-              </div>
-              <input
-                type="password"
-                value={groqKey}
-                onChange={(e) => saveGroqKey(e.target.value)}
-                placeholder="gsk_... (sadece tarayıcında saklanır)"
-                className="fw-input py-1 font-mono text-[11px]"
-              />
-            </div>
-          ) : null}
 
           <div ref={listRef} className="flex-1 space-y-2.5 overflow-y-auto p-3 text-xs">
             {messages.map((m) => (
@@ -484,7 +443,7 @@ export function AtlasAiWidget() {
               </div>
             ))}
             {loading ? (
-              <div className="font-mono text-[11px] text-ink-faint">Groq AI yanıtlıyor...</div>
+              <div className="font-mono text-[11px] text-ink-faint">Atlas AI düşünüyor...</div>
             ) : null}
           </div>
 
@@ -512,7 +471,7 @@ export function AtlasAiWidget() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Maskot'a sor (Örn. THYAO, BTC, sepet)..."
+              placeholder="Atlas AI'a sor (Örn. THYAO, BTC, sepet)..."
               className="fw-input py-1.5 text-xs"
             />
             <button
