@@ -171,7 +171,7 @@ export default function LoginPage() {
             disabled={loading}
             className="fw-btn-ghost w-full py-2.5"
           >
-            Demo Hesabıyla Giriş Yap (demo@finwick.app)
+            Demo Hesabıyla Giriş Yap (demo@atlas.app)
           </button>
 
           <p className="mt-5 text-center text-xs text-ink-muted">

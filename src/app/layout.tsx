@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { getCurrentUser } from "@/lib/auth";
+import { BRAND } from "@/lib/brand";
 import { AppProvider } from "@/components/AppProvider";
 import { AppShell } from "@/components/AppShell";
 
 export const metadata: Metadata = {
-  title: "FinWick — Kıymetli Madenler, Kripto, Borsa & Teknik Grafik Terminali",
-  description:
-    "Altın, gümüş, kripto paralar, BIST ve ABD hisseleri için canlı fiyat takibi, çizilebilir teknik analiz grafikleri, portföy yönetimi, makro haberler ve fiyat alarmları.",
+  title: `${BRAND.name} — ${BRAND.tagline}`,
+  description: BRAND.description,
 };
 
 export default async function RootLayout({

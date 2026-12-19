@@ -130,7 +130,7 @@ function AlertsContent() {
         "Notification" in window &&
         Notification.permission === "granted"
       ) {
-        new Notification(`FinWick Alarm: ${sym}`, { body: msg });
+        new Notification(`Atlas Alarm: ${sym}`, { body: msg });
       }
     }
   };

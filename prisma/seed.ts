@@ -10,7 +10,7 @@ function hashPassword(password: string): string {
 }
 
 async function main() {
-  const demoEmail = "demo@finwick.app";
+  const demoEmail = "demo@atlas.app";
 
   let demoUser = await prisma.user.findUnique({ where: { email: demoEmail } });
   if (!demoUser) {

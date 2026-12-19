@@ -9,12 +9,15 @@ import {
   ISeriesApi,
   LineStyle,
   Logical,
+  PriceScaleMode,
   UTCTimestamp,
   createChart,
 } from "lightweight-charts";
 import {
   BellPlus,
   CandlestickChart,
+  Columns2,
+  GitCompareArrows,
   Layers,
   LineChart,
   Maximize2,
@@ -22,6 +25,7 @@ import {
   Minus,
   MousePointer2,
   MoveUpRight,
+  Radar,
   Ruler,
   SlidersHorizontal,
   Square,
@@ -32,14 +36,18 @@ import {
   Undo2,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
+import { SecondaryChartPane } from "@/components/SecondaryChartPane";
 import { ASSET_CATALOG, CATEGORY_LABELS } from "@/lib/assets";
 import { formatPercent, formatPrice } from "@/lib/format";
 import {
   calculateBollingerBands,
   calculateEMA,
+  calculateMACD,
   calculateRSI,
+  calculateSMA,
+  detectSupportResistance,
 } from "@/lib/indicators";
-import type { CandlePoint, MarketQuote, Timeframe } from "@/lib/market-data";
+import type { CandlePoint, HistoryRange, MarketQuote, Timeframe } from "@/lib/market-data";
 
 type ChartStyle = "CANDLE" | "AREA" | "LINE";
 type DrawingTool =
@@ -73,6 +81,16 @@ const TIMEFRAMES: Array<{ id: Timeframe; label: string }> = [
   { id: "4H", label: "4S" },
   { id: "1D", label: "1G" },
   { id: "1W", label: "1H" },
+  { id: "1M", label: "1A" },
+];
+
+const HISTORY_RANGES: Array<{ id: HistoryRange; label: string; autoTf?: Timeframe }> = [
+  { id: "3M", label: "3A", autoTf: "1D" },
+  { id: "1Y", label: "1Y", autoTf: "1D" },
+  { id: "3Y", label: "3Y", autoTf: "1D" },
+  { id: "5Y", label: "5Y", autoTf: "1W" },
+  { id: "10Y", label: "10Y", autoTf: "1W" },
+  { id: "MAX", label: "TÜMÜ", autoTf: "1M" },
 ];
 
 const DRAWING_TOOLS: Array<{
@@ -92,12 +110,12 @@ const DRAWING_TOOLS: Array<{
 ];
 
 const COLOR_SWATCHES = [
-  "#f06820", // Signal Orange
-  "#16c784", // Up Green
-  "#ea3943", // Down Red
-  "#3b82f6", // Cobalt
-  "#a855f7", // Violet
-  "#94a3b8", // Slate
+  "#f06820",
+  "#16c784",
+  "#ea3943",
+  "#3b82f6",
+  "#a855f7",
+  "#94a3b8",
 ];
 
 const FIB_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
@@ -119,34 +137,44 @@ export function ChartStudio() {
 
   const initialSymbol = searchParams.get("symbol") || "GRAMALTIN";
   const [symbol, setSymbol] = useState(initialSymbol);
-  const [timeframe, setTimeframe] = useState<Timeframe>("1D");
+  const [timeframe, setTimeframe] = useState<Timeframe>("1W");
+  const [historyRange, setHistoryRange] = useState<HistoryRange>("10Y");
   const [chartStyle, setChartStyle] = useState<ChartStyle>("CANDLE");
   const [isFullscreen, setIsFullscreen] = useState(false);
 
+  // Split View & Compare Mode
+  const [splitView, setSplitView] = useState(false);
+  const [splitSymbol, setSplitSymbol] = useState("XAUUSD");
+  const [compareSymbol, setCompareSymbol] = useState<string>("");
+  const [compareCandles, setCompareCandles] = useState<CandlePoint[]>([]);
+
+  // Indicators & Auto Support/Resistance
   const [showEma20, setShowEma20] = useState(true);
-  const [showEma50, setShowEma50] = useState(false);
+  const [showSma200, setShowSma200] = useState(false);
   const [showBollinger, setShowBollinger] = useState(false);
   const [showVolume, setShowVolume] = useState(true);
   const [showRsi, setShowRsi] = useState(false);
+  const [showMacd, setShowMacd] = useState(false);
+  const [showAutoSR, setShowAutoSR] = useState(false);
 
+  // Candles state
   const [candles, setCandles] = useState<CandlePoint[]>([]);
   const [candleSource, setCandleSource] = useState<"LIVE" | "SIMULATED">("SIMULATED");
   const [loadingCandles, setLoadingCandles] = useState(true);
   const [hoverOhlc, setHoverOhlc] = useState<CandlePoint | null>(null);
 
+  // Drawing state
   const [activeTool, setActiveTool] = useState<DrawingTool>("CURSOR");
   const [drawColor, setDrawColor] = useState<string>("#f06820");
   const [drawings, setDrawings] = useState<StoredDrawing[]>([]);
   const [draftStart, setDraftStart] = useState<DrawingPoint | null>(null);
   const [cursorPoint, setCursorPoint] = useState<DrawingPoint | null>(null);
-  const [measureBox, setMeasureBox] = useState<{
-    p1: DrawingPoint;
-    p2: DrawingPoint;
-  } | null>(null);
+  const [measureBox, setMeasureBox] = useState<{ p1: DrawingPoint; p2: DrawingPoint } | null>(null);
   const [pendingTextPoint, setPendingTextPoint] = useState<DrawingPoint | null>(null);
   const [textInput, setTextInput] = useState("");
   const [viewportTick, setViewportTick] = useState(0);
 
+  // Quick alert
   const [showQuickAlert, setShowQuickAlert] = useState(false);
   const [quickAlertTarget, setQuickAlertTarget] = useState("");
   const [quickAlertCondition, setQuickAlertCondition] = useState<"ABOVE" | "BELOW">("ABOVE");
@@ -157,8 +185,10 @@ export function ChartStudio() {
 
   const mainContainerRef = useRef<HTMLDivElement | null>(null);
   const rsiContainerRef = useRef<HTMLDivElement | null>(null);
+  const macdContainerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const rsiChartRef = useRef<IChartApi | null>(null);
+  const macdChartRef = useRef<IChartApi | null>(null);
   const mainSeriesRef = useRef<ISeriesApi<"Candlestick" | "Area" | "Line"> | null>(null);
   const candlesRef = useRef<CandlePoint[]>([]);
   const [chartSize, setChartSize] = useState({ width: 800, height: 500 });
@@ -172,6 +202,7 @@ export function ChartStudio() {
 
   const currentQuote: MarketQuote | undefined = quoteMap.get(symbol);
 
+  // Fetch primary candles
   useEffect(() => {
     let active = true;
     setLoadingCandles(true);
@@ -179,7 +210,7 @@ export function ChartStudio() {
     setMeasureBox(null);
 
     fetch(
-      `/api/candles?symbol=${encodeURIComponent(symbol)}&tf=${encodeURIComponent(timeframe)}&currency=${currency}`,
+      `/api/candles?symbol=${encodeURIComponent(symbol)}&tf=${encodeURIComponent(timeframe)}&range=${encodeURIComponent(historyRange)}&currency=${currency}`,
       { cache: "no-store" }
     )
       .then((res) => (res.ok ? res.json() : null))
@@ -199,13 +230,37 @@ export function ChartStudio() {
     return () => {
       active = false;
     };
-  }, [symbol, timeframe, currency]);
+  }, [symbol, timeframe, historyRange, currency]);
 
+  // Fetch comparison asset candles when Compare Mode is active
+  useEffect(() => {
+    if (!compareSymbol || compareSymbol === symbol) {
+      setCompareCandles([]);
+      return;
+    }
+    let active = true;
+    fetch(
+      `/api/candles?symbol=${encodeURIComponent(compareSymbol)}&tf=${encodeURIComponent(timeframe)}&range=${encodeURIComponent(historyRange)}&currency=${currency}`,
+      { cache: "no-store" }
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (active && Array.isArray(d?.candles)) {
+          setCompareCandles(d.candles);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [compareSymbol, symbol, timeframe, historyRange, currency]);
+
+  // Load saved drawings
   useEffect(() => {
     let active = true;
     if (!user) {
       try {
-        const raw = localStorage.getItem(`finwick_drawings_${symbol}`);
+        const raw = localStorage.getItem(`atlas_drawings_${symbol}`);
         setDrawings(raw ? (JSON.parse(raw) as StoredDrawing[]) : []);
       } catch {
         setDrawings([]);
@@ -226,7 +281,12 @@ export function ChartStudio() {
     };
   }, [symbol, user]);
 
-  // Build & sync TradingView Lightweight Charts with active theme (Dark / Light)
+  const detectedSR = useMemo(() => {
+    if (!showAutoSR || candles.length < 30) return [];
+    return detectSupportResistance(candles, 2);
+  }, [showAutoSR, candles]);
+
+  // Build charts
   useEffect(() => {
     const container = mainContainerRef.current;
     if (!container || candles.length === 0) return;
@@ -243,6 +303,8 @@ export function ChartStudio() {
     const width = container.clientWidth || 800;
     const height = container.clientHeight || 500;
     setChartSize({ width, height });
+
+    const isCompareActive = Boolean(compareSymbol && compareCandles.length > 10);
 
     const chart = createChart(container, {
       width,
@@ -270,7 +332,8 @@ export function ChartStudio() {
       },
       rightPriceScale: {
         borderColor: borderHex,
-        scaleMargins: { top: 0.08, bottom: showVolume ? 0.22 : 0.08 },
+        mode: isCompareActive ? PriceScaleMode.Percentage : PriceScaleMode.Normal,
+        scaleMargins: { top: 0.08, bottom: showVolume && !isCompareActive ? 0.22 : 0.08 },
       },
       timeScale: {
         borderColor: borderHex,
@@ -283,7 +346,7 @@ export function ChartStudio() {
     chartRef.current = chart;
 
     let mainSeries: ISeriesApi<"Candlestick" | "Area" | "Line">;
-    if (chartStyle === "CANDLE") {
+    if (chartStyle === "CANDLE" && !isCompareActive) {
       const s = chart.addCandlestickSeries({
         upColor: upHex,
         downColor: downHex,
@@ -302,43 +365,63 @@ export function ChartStudio() {
         }))
       );
       mainSeries = s;
-    } else if (chartStyle === "AREA") {
+    } else if (chartStyle === "AREA" && !isCompareActive) {
       const s = chart.addAreaSeries({
         lineColor: "#f06820",
         topColor: "rgba(240, 104, 32, 0.24)",
         bottomColor: "rgba(240, 104, 32, 0.01)",
         lineWidth: 2,
       });
-      s.setData(
-        candles.map((c) => ({
-          time: c.time as UTCTimestamp,
-          value: c.close,
-        }))
-      );
+      s.setData(candles.map((c) => ({ time: c.time as UTCTimestamp, value: c.close })));
       mainSeries = s;
     } else {
       const s = chart.addLineSeries({
         color: "#f06820",
         lineWidth: 2,
+        title: currentQuote?.shortCode ?? symbol,
       });
-      s.setData(
-        candles.map((c) => ({
-          time: c.time as UTCTimestamp,
-          value: c.close,
-        }))
-      );
+      s.setData(candles.map((c) => ({ time: c.time as UTCTimestamp, value: c.close })));
       mainSeries = s;
     }
     mainSeriesRef.current = mainSeries;
 
-    if (showVolume) {
+    // Compare Mode overlay line (Percentage scale)
+    if (isCompareActive) {
+      const cmpQuote = quoteMap.get(compareSymbol);
+      const cmpSeries = chart.addLineSeries({
+        color: "#3b82f6",
+        lineWidth: 2,
+        title: cmpQuote?.shortCode ?? compareSymbol,
+      });
+      cmpSeries.setData(
+        compareCandles.map((c) => ({ time: c.time as UTCTimestamp, value: c.close }))
+      );
+    }
+
+    // Algorithmic Auto Support & Resistance lines
+    if (showAutoSR && !isCompareActive && detectedSR.length > 0) {
+      for (const lvl of detectedSR) {
+        mainSeries.createPriceLine({
+          price: lvl.price,
+          color: lvl.kind === "RESISTANCE" ? downHex : upHex,
+          lineWidth: 1,
+          lineStyle: LineStyle.Dashed,
+          axisLabelVisible: true,
+          title:
+            lvl.kind === "RESISTANCE"
+              ? `Oto Direnç (${lvl.touches}x)`
+              : `Oto Destek (${lvl.touches}x)`,
+        });
+      }
+    }
+
+    // Volume
+    if (showVolume && !isCompareActive) {
       const volSeries = chart.addHistogramSeries({
         priceFormat: { type: "volume" },
         priceScaleId: "",
       });
-      volSeries.priceScale().applyOptions({
-        scaleMargins: { top: 0.82, bottom: 0 },
-      });
+      volSeries.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
       volSeries.setData(
         candles.map((c) => ({
           time: c.time as UTCTimestamp,
@@ -351,7 +434,7 @@ export function ChartStudio() {
       );
     }
 
-    if (showEma20) {
+    if (showEma20 && !isCompareActive) {
       const ema20 = calculateEMA(candles, 20);
       const s = chart.addLineSeries({
         color: "#f06820",
@@ -362,35 +445,37 @@ export function ChartStudio() {
       s.setData(ema20.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
     }
 
-    if (showEma50) {
-      const ema50 = calculateEMA(candles, 50);
-      const s = chart.addLineSeries({
-        color: "#3b82f6",
-        lineWidth: 1,
-        priceLineVisible: false,
-        lastValueVisible: false,
-      });
-      s.setData(ema50.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
+    if (showSma200 && !isCompareActive) {
+      const sma200 = calculateSMA(candles, 200);
+      if (sma200.length > 0) {
+        const s = chart.addLineSeries({
+          color: "#3b82f6",
+          lineWidth: 2,
+          priceLineVisible: false,
+          lastValueVisible: false,
+        });
+        s.setData(sma200.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
+      }
     }
 
-    if (showBollinger) {
+    if (showBollinger && !isCompareActive) {
       const bb = calculateBollingerBands(candles, 20, 2);
-      const upperS = chart.addLineSeries({
+      const u = chart.addLineSeries({
         color: "rgba(148, 163, 184, 0.7)",
         lineWidth: 1,
         lineStyle: LineStyle.Dashed,
         priceLineVisible: false,
         lastValueVisible: false,
       });
-      const lowerS = chart.addLineSeries({
+      const l = chart.addLineSeries({
         color: "rgba(148, 163, 184, 0.7)",
         lineWidth: 1,
         lineStyle: LineStyle.Dashed,
         priceLineVisible: false,
         lastValueVisible: false,
       });
-      upperS.setData(bb.upper.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
-      lowerS.setData(bb.lower.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
+      u.setData(bb.upper.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
+      l.setData(bb.lower.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
     }
 
     chart.timeScale().fitContent();
@@ -406,65 +491,70 @@ export function ChartStudio() {
     const triggerOverlaySync = () => setViewportTick((t) => t + 1);
     chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
       triggerOverlaySync();
-      if (range && rsiChartRef.current) {
-        rsiChartRef.current.timeScale().setVisibleLogicalRange(range);
+      if (range) {
+        rsiChartRef.current?.timeScale().setVisibleLogicalRange(range);
+        macdChartRef.current?.timeScale().setVisibleLogicalRange(range);
       }
     });
 
+    // RSI 14 Sub-Chart
     let rsiChart: IChartApi | null = null;
     if (showRsi && rsiContainerRef.current) {
       const rsiData = calculateRSI(candles, 14);
       rsiChart = createChart(rsiContainerRef.current, {
         width,
-        height: 120,
-        layout: {
-          background: { type: ColorType.Solid, color: bgHex },
-          textColor: textHex,
-          fontSize: 10,
-        },
-        grid: {
-          vertLines: { color: gridHex },
-          horzLines: { color: gridHex },
-        },
+        height: 115,
+        layout: { background: { type: ColorType.Solid, color: bgHex }, textColor: textHex, fontSize: 10 },
+        grid: { vertLines: { color: gridHex }, horzLines: { color: gridHex } },
         rightPriceScale: { borderColor: borderHex },
         timeScale: { borderColor: borderHex, visible: false },
       });
       rsiChartRef.current = rsiChart;
-
-      const rsiSeries = rsiChart.addLineSeries({
-        color: "#a855f7",
-        lineWidth: 2,
-      });
-      rsiSeries.setData(
-        rsiData.map((p) => ({ time: p.time as UTCTimestamp, value: p.value }))
-      );
-      rsiSeries.createPriceLine({
-        price: 70,
-        color: "rgba(234, 57, 67, 0.55)",
-        lineStyle: LineStyle.Dashed,
-        lineWidth: 1,
-        axisLabelVisible: true,
-        title: "70",
-      });
-      rsiSeries.createPriceLine({
-        price: 30,
-        color: "rgba(22, 199, 132, 0.55)",
-        lineStyle: LineStyle.Dashed,
-        lineWidth: 1,
-        axisLabelVisible: true,
-        title: "30",
-      });
+      const rsiS = rsiChart.addLineSeries({ color: "#a855f7", lineWidth: 2 });
+      rsiS.setData(rsiData.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
+      rsiS.createPriceLine({ price: 70, color: "rgba(234,57,67,0.5)", lineStyle: LineStyle.Dashed, lineWidth: 1, axisLabelVisible: true, title: "70" });
+      rsiS.createPriceLine({ price: 30, color: "rgba(22,199,132,0.5)", lineStyle: LineStyle.Dashed, lineWidth: 1, axisLabelVisible: true, title: "30" });
       rsiChart.timeScale().fitContent();
+    }
+
+    // MACD (12, 26, 9) Sub-Chart
+    let macdChart: IChartApi | null = null;
+    if (showMacd && macdContainerRef.current) {
+      const macdOut = calculateMACD(candles, 12, 26, 9);
+      macdChart = createChart(macdContainerRef.current, {
+        width,
+        height: 115,
+        layout: { background: { type: ColorType.Solid, color: bgHex }, textColor: textHex, fontSize: 10 },
+        grid: { vertLines: { color: gridHex }, horzLines: { color: gridHex } },
+        rightPriceScale: { borderColor: borderHex },
+        timeScale: { borderColor: borderHex, visible: false },
+      });
+      macdChartRef.current = macdChart;
+
+      const histS = macdChart.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false });
+      histS.setData(
+        macdOut.histogram.map((h) => ({
+          time: h.time as UTCTimestamp,
+          value: h.value,
+          color: h.color,
+        }))
+      );
+      const macdS = macdChart.addLineSeries({ color: "#3b82f6", lineWidth: 1.5 as unknown as 2, priceLineVisible: false });
+      macdS.setData(macdOut.macd.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
+      const sigS = macdChart.addLineSeries({ color: "#f06820", lineWidth: 1.5 as unknown as 2, priceLineVisible: false });
+      sigS.setData(macdOut.signal.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
+      macdChart.timeScale().fitContent();
     }
 
     const ro = new ResizeObserver((entries) => {
       const rect = entries[0]?.contentRect;
       if (!rect) return;
-      const w = Math.max(300, Math.floor(rect.width));
+      const w = Math.max(280, Math.floor(rect.width));
       const h = Math.max(320, Math.floor(rect.height));
       setChartSize({ width: w, height: h });
       chart.applyOptions({ width: w, height: h });
-      if (rsiChart) rsiChart.applyOptions({ width: w });
+      rsiChart?.applyOptions({ width: w });
+      macdChart?.applyOptions({ width: w });
       triggerOverlaySync();
     });
     ro.observe(container);
@@ -478,45 +568,55 @@ export function ChartStudio() {
         rsiChart.remove();
         rsiChartRef.current = null;
       }
+      if (macdChart) {
+        macdChart.remove();
+        macdChartRef.current = null;
+      }
     };
   }, [
     candles,
+    compareCandles,
+    compareSymbol,
     theme,
     chartStyle,
     showEma20,
-    showEma50,
+    showSma200,
     showBollinger,
     showVolume,
     showRsi,
+    showMacd,
+    showAutoSR,
+    detectedSR,
     timeframe,
     isFullscreen,
+    splitView,
+    currentQuote,
+    quoteMap,
+    symbol,
   ]);
 
-  const pointToXY = useCallback(
-    (pt: DrawingPoint): { x: number; y: number } | null => {
-      const chart = chartRef.current;
-      const series = mainSeriesRef.current;
-      const list = candlesRef.current;
-      if (!chart || !series || list.length < 2) return null;
+  const pointToXY = useCallback((pt: DrawingPoint): { x: number; y: number } | null => {
+    const chart = chartRef.current;
+    const series = mainSeriesRef.current;
+    const list = candlesRef.current;
+    if (!chart || !series || list.length < 2) return null;
 
-      const y = series.priceToCoordinate(pt.price);
-      if (y === null) return null;
+    const y = series.priceToCoordinate(pt.price);
+    if (y === null) return null;
 
-      let x = chart.timeScale().timeToCoordinate(pt.time as UTCTimestamp);
-      if (x === null) {
-        const firstT = list[0].time;
-        const lastT = list[list.length - 1].time;
-        const step = (lastT - firstT) / Math.max(1, list.length - 1);
-        if (step > 0) {
-          const estLogical = (pt.time - firstT) / step;
-          x = chart.timeScale().logicalToCoordinate(estLogical as Logical);
-        }
+    let x = chart.timeScale().timeToCoordinate(pt.time as UTCTimestamp);
+    if (x === null) {
+      const firstT = list[0].time;
+      const lastT = list[list.length - 1].time;
+      const step = (lastT - firstT) / Math.max(1, list.length - 1);
+      if (step > 0) {
+        const estLogical = (pt.time - firstT) / step;
+        x = chart.timeScale().logicalToCoordinate(estLogical as Logical);
       }
-      if (x === null) return null;
-      return { x, y };
-    },
-    []
-  );
+    }
+    if (x === null) return null;
+    return { x, y };
+  }, []);
 
   const xyToPoint = useCallback((x: number, y: number): DrawingPoint | null => {
     const chart = chartRef.current;
@@ -563,7 +663,7 @@ export function ChartStudio() {
         setDrawings((prev) => {
           const next = [...prev, localItem];
           try {
-            localStorage.setItem(`finwick_drawings_${symbol}`, JSON.stringify(next));
+            localStorage.setItem(`atlas_drawings_${symbol}`, JSON.stringify(next));
           } catch {}
           return next;
         });
@@ -586,9 +686,7 @@ export function ChartStudio() {
         });
         if (res.ok) {
           const { drawing } = await res.json();
-          setDrawings((prev) =>
-            prev.map((d) => (d.id === localItem.id ? drawing : d))
-          );
+          setDrawings((prev) => prev.map((d) => (d.id === localItem.id ? drawing : d)));
         }
       } catch {}
     },
@@ -601,7 +699,7 @@ export function ChartStudio() {
         const next = prev.filter((d) => d.id !== id);
         if (!user) {
           try {
-            localStorage.setItem(`finwick_drawings_${symbol}`, JSON.stringify(next));
+            localStorage.setItem(`atlas_drawings_${symbol}`, JSON.stringify(next));
           } catch {}
         }
         return next;
@@ -619,7 +717,7 @@ export function ChartStudio() {
     setMeasureBox(null);
     if (!user) {
       try {
-        localStorage.removeItem(`finwick_drawings_${symbol}`);
+        localStorage.removeItem(`atlas_drawings_${symbol}`);
       } catch {}
       return;
     }
@@ -631,8 +729,7 @@ export function ChartStudio() {
   const handleOverlayMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
     if (activeTool === "CURSOR") return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const pt = xyToPoint(e.clientX - rect.left, e.clientY - rect.top);
-    setCursorPoint(pt);
+    setCursorPoint(xyToPoint(e.clientX - rect.left, e.clientY - rect.top));
   };
 
   const handleOverlayClick = async (e: React.MouseEvent<SVGSVGElement>) => {
@@ -645,13 +742,11 @@ export function ChartStudio() {
       await persistDrawing("HORIZONTAL", [pt], `Seviye ${formatPrice(pt.price, currency)}`);
       return;
     }
-
     if (activeTool === "TEXT") {
       setPendingTextPoint(pt);
       setTextInput("");
       return;
     }
-
     if (activeTool === "MEASURE") {
       if (!draftStart) {
         setDraftStart(pt);
@@ -662,7 +757,6 @@ export function ChartStudio() {
       }
       return;
     }
-
     if (!draftStart) {
       setDraftStart(pt);
     } else {
@@ -735,39 +829,16 @@ export function ChartStudio() {
     isPreview = false
   ) => {
     void viewportTick;
+    if (compareSymbol) return null;
 
     if (item.tool === "HORIZONTAL" && item.points[0]) {
       const p = pointToXY(item.points[0]);
       if (!p) return null;
       return (
         <g key={item.id} opacity={isPreview ? 0.7 : 1}>
-          <line
-            x1={0}
-            y1={p.y}
-            x2={chartSize.width}
-            y2={p.y}
-            stroke={item.color}
-            strokeWidth={1.6}
-            strokeDasharray="6 4"
-          />
-          <rect
-            x={10}
-            y={p.y - 20}
-            width={148}
-            height={18}
-            rx={4}
-            fill={tagFill}
-            stroke={item.color}
-            strokeWidth={0.9}
-          />
-          <text
-            x={16}
-            y={p.y - 7}
-            fill={item.color}
-            fontSize={10}
-            fontFamily="monospace"
-            fontWeight={600}
-          >
+          <line x1={0} y1={p.y} x2={chartSize.width} y2={p.y} stroke={item.color} strokeWidth={1.6} strokeDasharray="6 4" />
+          <rect x={10} y={p.y - 20} width={148} height={18} rx={4} fill={tagFill} stroke={item.color} strokeWidth={0.9} />
+          <text x={16} y={p.y - 7} fill={item.color} fontSize={10} fontFamily="monospace" fontWeight={600}>
             {formatPrice(item.points[0].price, currency)}
           </text>
         </g>
@@ -782,19 +853,8 @@ export function ChartStudio() {
       return (
         <g key={item.id}>
           <circle cx={p.x} cy={p.y} r={3.5} fill={item.color} />
-          <rect
-            x={p.x + 6}
-            y={p.y - 22}
-            width={boxW}
-            height={22}
-            rx={4}
-            fill={tagFill}
-            stroke={item.color}
-            strokeWidth={1}
-          />
-          <text x={p.x + 14} y={p.y - 7} fill={tagText} fontSize={11} fontWeight={600}>
-            {txt}
-          </text>
+          <rect x={p.x + 6} y={p.y - 22} width={boxW} height={22} rx={4} fill={tagFill} stroke={item.color} strokeWidth={1} />
+          <text x={p.x + 14} y={p.y - 7} fill={tagText} fontSize={11} fontWeight={600}>{txt}</text>
         </g>
       );
     }
@@ -807,15 +867,7 @@ export function ChartStudio() {
     if (item.tool === "TRENDLINE") {
       return (
         <g key={item.id} opacity={isPreview ? 0.75 : 1}>
-          <line
-            x1={p1.x}
-            y1={p1.y}
-            x2={p2.x}
-            y2={p2.y}
-            stroke={item.color}
-            strokeWidth={2}
-            strokeLinecap="round"
-          />
+          <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={item.color} strokeWidth={2} strokeLinecap="round" />
           <circle cx={p1.x} cy={p1.y} r={3.5} fill={item.color} />
           <circle cx={p2.x} cy={p2.y} r={3.5} fill={item.color} />
         </g>
@@ -827,11 +879,9 @@ export function ChartStudio() {
       const dy = p2.y - p1.y;
       const len = Math.hypot(dx, dy) || 1;
       const scale = Math.max(chartSize.width, chartSize.height) * 2;
-      const ex = p1.x + (dx / len) * scale;
-      const ey = p1.y + (dy / len) * scale;
       return (
         <g key={item.id} opacity={isPreview ? 0.75 : 1}>
-          <line x1={p1.x} y1={p1.y} x2={ex} y2={ey} stroke={item.color} strokeWidth={1.8} />
+          <line x1={p1.x} y1={p1.y} x2={p1.x + (dx / len) * scale} y2={p1.y + (dy / len) * scale} stroke={item.color} strokeWidth={1.8} />
           <circle cx={p1.x} cy={p1.y} r={3.5} fill={item.color} />
           <circle cx={p2.x} cy={p2.y} r={3.5} fill={item.color} />
         </g>
@@ -839,17 +889,13 @@ export function ChartStudio() {
     }
 
     if (item.tool === "RECTANGLE") {
-      const rx = Math.min(p1.x, p2.x);
-      const ry = Math.min(p1.y, p2.y);
-      const rw = Math.abs(p2.x - p1.x);
-      const rh = Math.abs(p2.y - p1.y);
       return (
         <g key={item.id} opacity={isPreview ? 0.75 : 1}>
           <rect
-            x={rx}
-            y={ry}
-            width={rw}
-            height={rh}
+            x={Math.min(p1.x, p2.x)}
+            y={Math.min(p1.y, p2.y)}
+            width={Math.abs(p2.x - p1.x)}
+            height={Math.abs(p2.y - p1.y)}
             fill={item.color}
             fillOpacity={0.14}
             stroke={item.color}
@@ -870,39 +916,15 @@ export function ChartStudio() {
 
       return (
         <g key={item.id} opacity={isPreview ? 0.75 : 1}>
-          <line
-            x1={p1.x}
-            y1={p1.y}
-            x2={p2.x}
-            y2={p2.y}
-            stroke={item.color}
-            strokeWidth={1}
-            strokeDasharray="4 4"
-            opacity={0.7}
-          />
+          <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={item.color} strokeWidth={1} strokeDasharray="4 4" opacity={0.7} />
           {FIB_LEVELS.map((lvl) => {
             const lvlPrice = priceEnd + priceDiff * lvl;
             const py = mainSeriesRef.current?.priceToCoordinate(lvlPrice);
             if (py === null || py === undefined) return null;
             return (
               <g key={lvl}>
-                <line
-                  x1={leftX}
-                  y1={py}
-                  x2={rightX}
-                  y2={py}
-                  stroke={item.color}
-                  strokeWidth={lvl === 0.618 || lvl === 0.5 ? 1.5 : 1}
-                  opacity={lvl === 0.618 || lvl === 0.5 ? 0.95 : 0.6}
-                />
-                <text
-                  x={leftX + 4}
-                  y={py - 3}
-                  fill={item.color}
-                  fontSize={10}
-                  fontFamily="monospace"
-                  fontWeight={600}
-                >
+                <line x1={leftX} y1={py} x2={rightX} y2={py} stroke={item.color} strokeWidth={lvl === 0.618 || lvl === 0.5 ? 1.5 : 1} opacity={lvl === 0.618 || lvl === 0.5 ? 0.95 : 0.6} />
+                <text x={leftX + 4} y={py - 3} fill={item.color} fontSize={10} fontFamily="monospace" fontWeight={600}>
                   {(lvl * 100).toFixed(1)}% ({formatPrice(lvlPrice, currency)})
                 </text>
               </g>
@@ -911,7 +933,6 @@ export function ChartStudio() {
         </g>
       );
     }
-
     return null;
   };
 
@@ -922,7 +943,6 @@ export function ChartStudio() {
         ? { p1: draftStart, p2: cursorPoint }
         : measureBox;
     if (!activePair) return null;
-
     const a = pointToXY(activePair.p1);
     const b = pointToXY(activePair.p2);
     if (!a || !b) return null;
@@ -937,34 +957,9 @@ export function ChartStudio() {
 
     return (
       <g>
-        <rect
-          x={rx}
-          y={ry}
-          width={rw}
-          height={rh}
-          fill={isUp ? "rgba(22,199,132,0.16)" : "rgba(234,57,67,0.16)"}
-          stroke={isUp ? "#16c784" : "#ea3943"}
-          strokeWidth={1.4}
-          strokeDasharray="5 3"
-        />
-        <rect
-          x={rx + rw / 2 - 82}
-          y={ry - 34}
-          width={164}
-          height={28}
-          rx={4}
-          fill={tagFill}
-          stroke={isUp ? "#16c784" : "#ea3943"}
-        />
-        <text
-          x={rx + rw / 2}
-          y={ry - 16}
-          textAnchor="middle"
-          fill={isUp ? "#16c784" : "#ea3943"}
-          fontSize={11}
-          fontFamily="monospace"
-          fontWeight={700}
-        >
+        <rect x={rx} y={ry} width={rw} height={rh} fill={isUp ? "rgba(22,199,132,0.16)" : "rgba(234,57,67,0.16)"} stroke={isUp ? "#16c784" : "#ea3943"} strokeWidth={1.4} strokeDasharray="5 3" />
+        <rect x={rx + rw / 2 - 82} y={ry - 34} width={164} height={28} rx={4} fill={tagFill} stroke={isUp ? "#16c784" : "#ea3943"} />
+        <text x={rx + rw / 2} y={ry - 16} textAnchor="middle" fill={isUp ? "#16c784" : "#ea3943"} fontSize={11} fontFamily="monospace" fontWeight={700}>
           {isUp ? "+" : ""}
           {formatPrice(diff, currency)} ({formatPercent(pct)})
         </text>
@@ -992,146 +987,222 @@ export function ChartStudio() {
 
   const isFav = watchlist.includes(symbol);
 
+  const dateSpanLabel = useMemo(() => {
+    if (candles.length < 2) return "";
+    const startYear = new Date(candles[0].time * 1000).getFullYear();
+    const endYear = new Date(candles[candles.length - 1].time * 1000).getFullYear();
+    return `${startYear}–${endYear} · ${candles.length} bar`;
+  }, [candles]);
+
   return (
-    <div
-      className={
-        isFullscreen
-          ? "fixed inset-0 z-50 flex flex-col bg-app p-3 sm:p-4"
-          : "space-y-3"
-      }
-    >
-      {/* Top Studio Control Bar */}
-      <div className="fw-card flex flex-wrap items-center justify-between gap-3 p-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <select
-            value={symbol}
-            onChange={(e) => {
-              const next = e.target.value;
-              setSymbol(next);
-              router.replace(`/grafik?symbol=${encodeURIComponent(next)}`, {
-                scroll: false,
-              });
-            }}
-            className="fw-input w-56 py-1.5 font-mono text-xs font-bold"
-            aria-label="Varlık seç"
-          >
-            {(["METAL", "CRYPTO", "BIST", "US_STOCK"] as const).map((cat) => (
-              <optgroup key={cat} label={CATEGORY_LABELS[cat]}>
-                {ASSET_CATALOG.filter((a) => a.category === cat).map((asset) => (
-                  <option key={asset.symbol} value={asset.symbol}>
-                    {asset.shortCode} — {asset.name}
+    <div className={isFullscreen ? "fixed inset-0 z-50 flex flex-col bg-app p-3 sm:p-4" : "space-y-3"}>
+      {/* Row 1: Primary Chart Controls */}
+      <div className="fw-card flex flex-col gap-2.5 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          {/* Symbol + Price */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              value={symbol}
+              onChange={(e) => {
+                const next = e.target.value;
+                setSymbol(next);
+                router.replace(`/grafik?symbol=${encodeURIComponent(next)}`, { scroll: false });
+              }}
+              className="fw-input w-52 py-1.5 font-mono text-xs font-bold"
+              aria-label="Varlık seç"
+            >
+              {(["METAL", "CRYPTO", "BIST", "US_STOCK"] as const).map((cat) => (
+                <optgroup key={cat} label={CATEGORY_LABELS[cat]}>
+                  {ASSET_CATALOG.filter((a) => a.category === cat).map((asset) => (
+                    <option key={asset.symbol} value={asset.symbol}>
+                      {asset.shortCode} — {asset.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+
+            <div className="flex items-center gap-2">
+              <div>
+                <p className="font-mono text-base font-bold text-ink tabular-nums">
+                  {formatPrice(currentPriceDisplay, currency)}
+                </p>
+                <div className="flex items-center gap-1.5 font-mono text-[10px]">
+                  {currentQuote ? (
+                    <span className={currentQuote.changePct24h >= 0 ? "text-up" : "text-down"}>
+                      {formatPercent(currentQuote.changePct24h)}
+                    </span>
+                  ) : null}
+                  {dateSpanLabel ? (
+                    <>
+                      <span className="text-line-strong">·</span>
+                      <span className="text-ink-faint">{dateSpanLabel}</span>
+                    </>
+                  ) : null}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => toggleWatchlist(symbol)}
+                className={`rounded-md border border-line p-1.5 transition ${
+                  isFav
+                    ? "border-accent/40 bg-accent-soft text-accent"
+                    : "bg-subtle text-ink-faint hover:text-ink"
+                }`}
+                title="İzleme listesi"
+              >
+                <Star className="h-3.5 w-3.5" fill={isFav ? "currentColor" : "none"} />
+              </button>
+            </div>
+          </div>
+
+          {/* Right Toolbar: Split View, Compare, Quick Alert, Fullscreen */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* Compare Overlay Selector */}
+            <div className="flex items-center gap-1 rounded-md border border-line bg-subtle px-2 py-1">
+              <GitCompareArrows className="h-3.5 w-3.5 text-ink-muted" />
+              <select
+                value={compareSymbol}
+                onChange={(e) => setCompareSymbol(e.target.value)}
+                className="bg-transparent font-mono text-[11px] font-semibold text-ink outline-none"
+                title="Başka bir varlıkla % getiri kıyasla"
+              >
+                <option value="">Kıyasla: Yok</option>
+                {ASSET_CATALOG.filter((a) => a.symbol !== symbol).map((a) => (
+                  <option key={a.symbol} value={a.symbol}>
+                    vs {a.shortCode}
                   </option>
                 ))}
-              </optgroup>
-            ))}
-          </select>
-
-          <div className="flex items-center gap-2.5">
-            <div>
-              <p className="font-mono text-base font-bold text-ink tabular-nums sm:text-lg">
-                {formatPrice(currentPriceDisplay, currency)}
-              </p>
-              <div className="flex items-center gap-2 text-[11px]">
-                {currentQuote ? (
-                  <span
-                    className={`font-mono font-semibold ${
-                      currentQuote.changePct24h >= 0 ? "text-up" : "text-down"
-                    }`}
-                  >
-                    {formatPercent(currentQuote.changePct24h)}
-                  </span>
-                ) : null}
-                <span className="text-line-strong">|</span>
-                <span className="font-mono text-[10px] text-ink-faint">
-                  {candleSource === "LIVE" ? "CANLI" : "HİBRİT"}
-                </span>
-              </div>
+              </select>
             </div>
+
             <button
               type="button"
-              onClick={() => toggleWatchlist(symbol)}
-              className={`rounded-md border border-line p-1.5 transition ${
-                isFav
-                  ? "bg-accent-soft text-accent border-accent/40"
-                  : "bg-subtle text-ink-faint hover:text-ink"
+              onClick={() => setSplitView((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition ${
+                splitView
+                  ? "border-accent bg-accent-soft text-accent"
+                  : "border-line bg-subtle text-ink-muted hover:text-ink"
               }`}
-              title={isFav ? "İzleme listesinden çıkar" : "İzleme listesine ekle"}
+              title="Yan yana 2 farklı grafiği takip et"
             >
-              <Star className="h-4 w-4" fill={isFav ? "currentColor" : "none"} />
+              <Columns2 className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">2&apos;li Ekran</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setQuickAlertTarget(String(Math.round(currentPriceDisplay * 1.02 * 100) / 100));
+                setShowQuickAlert((v) => !v);
+              }}
+              className="fw-btn-primary px-2.5 py-1.5 text-xs"
+            >
+              <BellPlus className="h-3.5 w-3.5" />
+              <span>Alarm Kur</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsFullscreen((v) => !v)}
+              className="fw-btn-ghost px-2 py-1.5"
+              title="Tam Ekran"
+            >
+              {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
             </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center rounded-md border border-line bg-subtle p-0.5 font-mono text-[11px] font-semibold">
-            {TIMEFRAMES.map((tf) => (
+        {/* Row 2: Timeframes + Deep History Ranges (3A–TÜMÜ 2010+) + Style + Indicators */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Candle Interval */}
+            <div className="flex items-center rounded-md border border-line bg-subtle p-0.5 font-mono text-[11px] font-semibold">
+              {TIMEFRAMES.map((tf) => (
+                <button
+                  key={tf.id}
+                  type="button"
+                  onClick={() => setTimeframe(tf.id)}
+                  className={`rounded px-2 py-0.5 transition ${
+                    timeframe === tf.id ? "bg-panel text-ink shadow-sm" : "text-ink-faint hover:text-ink"
+                  }`}
+                >
+                  {tf.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Deep History Range Buttons (3A -> TÜMÜ / 2010–2026) */}
+            <div className="flex items-center rounded-md border border-line bg-subtle p-0.5 font-mono text-[11px] font-semibold">
+              {HISTORY_RANGES.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => {
+                    setHistoryRange(r.id);
+                    if (
+                      (r.id === "5Y" || r.id === "10Y" || r.id === "MAX") &&
+                      (timeframe === "15m" || timeframe === "1H" || timeframe === "4H")
+                    ) {
+                      setTimeframe(r.autoTf ?? "1W");
+                    }
+                  }}
+                  className={`rounded px-2 py-0.5 transition ${
+                    historyRange === r.id
+                      ? "bg-accent text-white"
+                      : "text-ink-faint hover:text-ink"
+                  }`}
+                  title={`Geçmiş veri penceresi: ${r.label}`}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Chart Style */}
+            <div className="flex items-center rounded-md border border-line bg-subtle p-0.5">
               <button
-                key={tf.id}
                 type="button"
-                onClick={() => setTimeframe(tf.id)}
-                className={`rounded px-2 py-1 transition ${
-                  timeframe === tf.id
-                    ? "bg-panel text-ink shadow-sm"
-                    : "text-ink-faint hover:text-ink"
-                }`}
+                onClick={() => setChartStyle("CANDLE")}
+                className={`rounded p-1 ${chartStyle === "CANDLE" ? "bg-panel text-accent" : "text-ink-faint hover:text-ink"}`}
+                title="Mum"
               >
-                {tf.label}
+                <CandlestickChart className="h-3.5 w-3.5" />
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => setChartStyle("AREA")}
+                className={`rounded p-1 ${chartStyle === "AREA" ? "bg-panel text-accent" : "text-ink-faint hover:text-ink"}`}
+                title="Alan"
+              >
+                <Layers className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setChartStyle("LINE")}
+                className={`rounded p-1 ${chartStyle === "LINE" ? "bg-panel text-accent" : "text-ink-faint hover:text-ink"}`}
+                title="Çizgi"
+              >
+                <LineChart className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center rounded-md border border-line bg-subtle p-0.5">
-            <button
-              type="button"
-              onClick={() => setChartStyle("CANDLE")}
-              className={`rounded px-2 py-1 ${
-                chartStyle === "CANDLE"
-                  ? "bg-panel text-accent shadow-sm"
-                  : "text-ink-faint hover:text-ink"
-              }`}
-              title="Mum Grafiği"
-            >
-              <CandlestickChart className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setChartStyle("AREA")}
-              className={`rounded px-2 py-1 ${
-                chartStyle === "AREA"
-                  ? "bg-panel text-accent shadow-sm"
-                  : "text-ink-faint hover:text-ink"
-              }`}
-              title="Alan Grafiği"
-            >
-              <Layers className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setChartStyle("LINE")}
-              className={`rounded px-2 py-1 ${
-                chartStyle === "LINE"
-                  ? "bg-panel text-accent shadow-sm"
-                  : "text-ink-faint hover:text-ink"
-              }`}
-              title="Çizgi Grafiği"
-            >
-              <LineChart className="h-4 w-4" />
-            </button>
-          </div>
-
+          {/* Technical Indicators + Auto S/R */}
           <div className="flex flex-wrap items-center gap-1">
             {[
               { label: "EMA 20", active: showEma20, toggle: () => setShowEma20((v) => !v) },
-              { label: "EMA 50", active: showEma50, toggle: () => setShowEma50((v) => !v) },
+              { label: "SMA 200", active: showSma200, toggle: () => setShowSma200((v) => !v) },
               { label: "BB", active: showBollinger, toggle: () => setShowBollinger((v) => !v) },
               { label: "Hacim", active: showVolume, toggle: () => setShowVolume((v) => !v) },
-              { label: "RSI 14", active: showRsi, toggle: () => setShowRsi((v) => !v) },
+              { label: "RSI", active: showRsi, toggle: () => setShowRsi((v) => !v) },
+              { label: "MACD", active: showMacd, toggle: () => setShowMacd((v) => !v) },
             ].map((ind) => (
               <button
                 key={ind.label}
                 type="button"
                 onClick={ind.toggle}
-                className={`rounded-md border px-2 py-1 font-mono text-[11px] font-semibold transition ${
+                className={`rounded border px-2 py-1 font-mono text-[10px] font-semibold transition ${
                   ind.active
                     ? "border-accent/50 bg-accent-soft text-accent"
                     : "border-line bg-subtle text-ink-muted hover:text-ink"
@@ -1140,40 +1211,27 @@ export function ChartStudio() {
                 {ind.label}
               </button>
             ))}
+
+            <button
+              type="button"
+              onClick={() => setShowAutoSR((v) => !v)}
+              className={`inline-flex items-center gap-1 rounded border px-2 py-1 font-mono text-[10px] font-semibold transition ${
+                showAutoSR
+                  ? "border-up/60 bg-up-soft text-up"
+                  : "border-line bg-subtle text-ink-muted hover:text-ink"
+              }`}
+              title="Pivot kümeleme algoritmasıyla destek ve direnç seviyelerini otomatik bul"
+            >
+              <Radar className="h-3 w-3" />
+              <span>Oto S/R</span>
+            </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setQuickAlertTarget(String(Math.round(currentPriceDisplay * 1.02 * 100) / 100));
-              setShowQuickAlert((v) => !v);
-            }}
-            className="fw-btn-primary px-3 py-1.5 text-xs"
-          >
-            <BellPlus className="h-3.5 w-3.5" />
-            <span>Alarm Kur</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIsFullscreen((v) => !v)}
-            className="fw-btn-ghost px-2 py-1.5"
-            title={isFullscreen ? "Tam Ekrandan Çık" : "Tam Ekran"}
-          >
-            {isFullscreen ? (
-              <Minimize2 className="h-4 w-4" />
-            ) : (
-              <Maximize2 className="h-4 w-4" />
-            )}
-          </button>
         </div>
       </div>
 
+      {/* Inline Quick Alert */}
       {showQuickAlert ? (
-        <form
-          onSubmit={handleQuickAlertSubmit}
-          className="fw-card flex flex-wrap items-end gap-3 border-accent/50 p-4"
-        >
+        <form onSubmit={handleQuickAlertSubmit} className="fw-card flex flex-wrap items-end gap-3 border-accent/50 p-3.5">
           <div className="min-w-[140px]">
             <label className="mb-1 block text-[11px] text-ink-muted">Koşul</label>
             <select
@@ -1181,14 +1239,12 @@ export function ChartStudio() {
               onChange={(e) => setQuickAlertCondition(e.target.value as "ABOVE" | "BELOW")}
               className="fw-input py-1.5 text-xs"
             >
-              <option value="ABOVE">Fiyat üzerine çıkarsa (&ge;)</option>
-              <option value="BELOW">Fiyat altına düşerse (&le;)</option>
+              <option value="ABOVE">Fiyat üzerine (&ge;)</option>
+              <option value="BELOW">Fiyat altına (&le;)</option>
             </select>
           </div>
-          <div className="min-w-[150px]">
-            <label className="mb-1 block text-[11px] text-ink-muted">
-              Hedef Fiyat ({currency})
-            </label>
+          <div className="min-w-[140px]">
+            <label className="mb-1 block text-[11px] text-ink-muted">Hedef ({currency})</label>
             <input
               type="number"
               step="any"
@@ -1198,70 +1254,60 @@ export function ChartStudio() {
               className="fw-input py-1.5 font-mono text-xs"
             />
           </div>
-          <div className="min-w-[180px] flex-1">
+          <div className="min-w-[160px] flex-1">
             <label className="mb-1 block text-[11px] text-ink-muted">Not</label>
             <input
               type="text"
               value={quickAlertNote}
               onChange={(e) => setQuickAlertNote(e.target.value)}
-              placeholder="Örn. Direnç kırılım seviyesi"
+              placeholder="Örn. 10 yıllık direnç kırılımı"
               className="fw-input py-1.5 text-xs"
             />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button type="submit" disabled={savingAlert} className="fw-btn-primary py-1.5 text-xs">
-              {savingAlert ? "Kaydediliyor..." : "Kaydet"}
+              {savingAlert ? "..." : "Kaydet"}
             </button>
-            <button
-              type="button"
-              onClick={() => setShowQuickAlert(false)}
-              className="fw-btn-ghost py-1.5 text-xs"
-            >
+            <button type="button" onClick={() => setShowQuickAlert(false)} className="fw-btn-ghost py-1.5 text-xs">
               İptal
             </button>
           </div>
         </form>
       ) : null}
 
-      {/* Main Chart Workspace */}
+      {/* Main Chart Area (Normal or 2-Pane Split View) */}
       <div className={`grid grid-cols-1 gap-3.5 ${isFullscreen ? "flex-1 lg:grid-cols-12" : "lg:grid-cols-12"}`}>
+        {/* Primary Chart Card */}
         <div
           className={`fw-card flex flex-col overflow-hidden ${
-            isFullscreen ? "lg:col-span-12" : "lg:col-span-9"
+            splitView ? "lg:col-span-6" : isFullscreen ? "lg:col-span-12" : "lg:col-span-9"
           }`}
         >
-          {/* OHLC Readout */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-subtle px-4 py-2 text-[11px]">
-            <div className="flex flex-wrap items-center gap-3 font-mono tabular-nums">
+          {/* OHLC + Active Tool Readout */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-subtle px-3.5 py-2 text-[11px]">
+            <div className="flex flex-wrap items-center gap-2.5 font-mono tabular-nums">
               <span className="font-bold text-ink">
-                {currentQuote?.shortCode ?? symbol} · {timeframe}
+                {currentQuote?.shortCode ?? symbol} · {timeframe} ({historyRange})
               </span>
-              {hoverOhlc ? (
+              {compareSymbol ? (
+                <span className="rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-bold text-blue-400">
+                  % Kıyaslama: {quoteMap.get(compareSymbol)?.shortCode ?? compareSymbol}
+                </span>
+              ) : hoverOhlc ? (
                 <>
-                  <span className="text-ink-faint">
-                    O: <strong className="text-ink">{formatPrice(hoverOhlc.open, currency)}</strong>
-                  </span>
-                  <span className="text-ink-faint">
-                    H: <strong className="text-up">{formatPrice(hoverOhlc.high, currency)}</strong>
-                  </span>
-                  <span className="text-ink-faint">
-                    L: <strong className="text-down">{formatPrice(hoverOhlc.low, currency)}</strong>
-                  </span>
-                  <span className="text-ink-faint">
-                    C: <strong className="text-ink">{formatPrice(hoverOhlc.close, currency)}</strong>
-                  </span>
+                  <span className="text-ink-faint">O: <strong className="text-ink">{formatPrice(hoverOhlc.open, currency)}</strong></span>
+                  <span className="text-ink-faint">H: <strong className="text-up">{formatPrice(hoverOhlc.high, currency)}</strong></span>
+                  <span className="text-ink-faint">L: <strong className="text-down">{formatPrice(hoverOhlc.low, currency)}</strong></span>
+                  <span className="text-ink-faint">C: <strong className="text-ink">{formatPrice(hoverOhlc.close, currency)}</strong></span>
                 </>
               ) : null}
             </div>
             <div className="flex items-center gap-2 text-ink-muted">
-              <span>
-                Araç:{" "}
-                <strong className="text-accent">
-                  {DRAWING_TOOLS.find((t) => t.id === activeTool)?.label}
-                </strong>
+              <span className="font-mono text-[10px]">
+                {candleSource === "LIVE" ? "CANLI" : "TARİHSEL HİBRİT"}
               </span>
               {draftStart ? (
-                <span className="rounded bg-accent-soft px-2 py-0.5 font-mono text-[10px] font-semibold text-accent">
+                <span className="rounded bg-accent-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-accent">
                   2. noktaya tıkla
                 </span>
               ) : null}
@@ -1269,7 +1315,7 @@ export function ChartStudio() {
           </div>
 
           <div className="flex flex-1 flex-col sm:flex-row">
-            {/* Left Vertical Drawing Toolbar */}
+            {/* Drawing Toolbar */}
             <div className="flex flex-row items-center gap-1 overflow-x-auto border-b border-line bg-subtle p-1.5 sm:w-12 sm:flex-col sm:overflow-visible sm:border-b-0 sm:border-r">
               {DRAWING_TOOLS.map((tool) => {
                 const Icon = tool.icon;
@@ -1321,7 +1367,7 @@ export function ChartStudio() {
                   if (last) void deleteDrawing(last.id);
                 }}
                 disabled={drawings.length === 0}
-                title="Son çizimi geri al"
+                title="Geri al"
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-elevated hover:text-ink disabled:opacity-35"
               >
                 <Undo2 className="h-4 w-4" />
@@ -1330,25 +1376,21 @@ export function ChartStudio() {
                 type="button"
                 onClick={clearAllDrawings}
                 disabled={drawings.length === 0 && !measureBox}
-                title="Tüm çizimleri temizle"
+                title="Temizle"
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-down-soft hover:text-down disabled:opacity-35"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
             </div>
 
-            {/* Chart Canvas + SVG Overlay */}
+            {/* Canvas + SVG Overlay */}
             <div className="relative flex flex-1 flex-col bg-panel">
-              <div
-                className={`relative w-full ${
-                  isFullscreen ? "min-h-[460px] flex-1" : "h-[460px] sm:h-[520px]"
-                }`}
-              >
+              <div className={`relative w-full ${isFullscreen ? "min-h-[460px] flex-1" : "h-[460px] sm:h-[520px]"}`}>
                 <div ref={mainContainerRef} className="h-full w-full" />
 
                 {loadingCandles ? (
                   <div className="absolute inset-0 flex items-center justify-center bg-panel/80 font-mono text-xs text-ink-muted">
-                    Mum grafiği yükleniyor...
+                    Tarihsel mum verileri yükleniyor...
                   </div>
                 ) : null}
 
@@ -1372,24 +1414,14 @@ export function ChartStudio() {
                   activeTool !== "TEXT" &&
                   activeTool !== "MEASURE"
                     ? renderDrawingSvg(
-                        {
-                          id: "preview-draft",
-                          tool: activeTool,
-                          points: [draftStart, cursorPoint],
-                          color: drawColor,
-                        },
+                        { id: "preview-draft", tool: activeTool, points: [draftStart, cursorPoint], color: drawColor },
                         true
                       )
                     : null}
 
                   {activeTool === "HORIZONTAL" && cursorPoint
                     ? renderDrawingSvg(
-                        {
-                          id: "preview-horiz",
-                          tool: "HORIZONTAL",
-                          points: [cursorPoint],
-                          color: drawColor,
-                        },
+                        { id: "preview-horiz", tool: "HORIZONTAL", points: [cursorPoint], color: drawColor },
                         true
                       )
                     : null}
@@ -1410,16 +1442,8 @@ export function ChartStudio() {
                       placeholder="Grafik notu yazın..."
                       className="fw-input py-1.5 text-xs"
                     />
-                    <button type="submit" className="fw-btn-primary px-3 py-1.5 text-xs">
-                      Ekle
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPendingTextPoint(null)}
-                      className="text-xs text-ink-faint hover:text-ink"
-                    >
-                      ✕
-                    </button>
+                    <button type="submit" className="fw-btn-primary px-3 py-1.5 text-xs">Ekle</button>
+                    <button type="button" onClick={() => setPendingTextPoint(null)} className="text-xs text-ink-faint">✕</button>
                   </form>
                 ) : null}
               </div>
@@ -1427,53 +1451,84 @@ export function ChartStudio() {
               {showRsi ? (
                 <div className="border-t border-line">
                   <div className="flex items-center justify-between bg-subtle px-3 py-1 font-mono text-[10px] font-semibold text-ink-muted">
-                    <span>RSI (14) Osilatörü</span>
-                    <span className="text-ink-faint">Aşırı Alım: 70 · Aşırı Satım: 30</span>
+                    <span>RSI (14)</span>
+                    <span className="text-ink-faint">70 / 30</span>
                   </div>
-                  <div ref={rsiContainerRef} className="h-[120px] w-full" />
+                  <div ref={rsiContainerRef} className="h-[115px] w-full" />
+                </div>
+              ) : null}
+
+              {showMacd ? (
+                <div className="border-t border-line">
+                  <div className="flex items-center justify-between bg-subtle px-3 py-1 font-mono text-[10px] font-semibold text-ink-muted">
+                    <span>MACD (12, 26, 9)</span>
+                    <span className="text-ink-faint">Mavi: MACD · Turuncu: Sinyal</span>
+                  </div>
+                  <div ref={macdContainerRef} className="h-[115px] w-full" />
                 </div>
               ) : null}
             </div>
           </div>
         </div>
 
-        {/* Right Rail: Saved Drawings + Symbol Switcher */}
-        {!isFullscreen ? (
+        {/* Split View Secondary Chart OR Right Rail */}
+        {splitView ? (
+          <div className="lg:col-span-6">
+            <SecondaryChartPane
+              symbol={splitSymbol}
+              onChangeSymbol={setSplitSymbol}
+              timeframe={timeframe}
+              range={historyRange}
+              currency={currency}
+              theme={theme}
+              quote={quoteMap.get(splitSymbol)}
+            />
+          </div>
+        ) : !isFullscreen ? (
           <div className="space-y-3.5 lg:col-span-3">
+            {/* Auto S/R Readout when active */}
+            {showAutoSR && detectedSR.length > 0 ? (
+              <div className="fw-card p-3.5">
+                <p className="border-b border-line pb-2 font-mono text-[10px] font-bold uppercase tracking-wider text-up">
+                  Algoritmik Destek / Direnç
+                </p>
+                <div className="mt-2 space-y-1.5 font-mono text-xs">
+                  {detectedSR.map((lvl, idx) => (
+                    <div key={idx} className="flex items-center justify-between">
+                      <span className={lvl.kind === "RESISTANCE" ? "text-down" : "text-up"}>
+                        {lvl.kind === "RESISTANCE" ? "Direnç" : "Destek"} ({lvl.touches}x)
+                      </span>
+                      <span className="font-semibold text-ink tabular-nums">
+                        {formatPrice(lvl.price, currency)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {/* Saved Drawings */}
             <div className="fw-card p-3.5">
               <div className="flex items-center justify-between border-b border-line pb-2">
-                <h3 className="text-xs font-bold text-ink">
-                  Kayıtlı Çizimler ({drawings.length})
-                </h3>
-                <span className="font-mono text-[10px] text-ink-faint">
-                  {user ? "SQLite" : "Yerel"}
-                </span>
+                <h3 className="text-xs font-bold text-ink">Kayıtlı Çizimler ({drawings.length})</h3>
+                <span className="font-mono text-[10px] text-ink-faint">{user ? "SQLite" : "Yerel"}</span>
               </div>
-
-              <div className="mt-2.5 max-h-48 space-y-1.5 overflow-y-auto pr-1">
+              <div className="mt-2.5 max-h-44 space-y-1.5 overflow-y-auto pr-1">
                 {drawings.length === 0 ? (
                   <p className="rounded-md border border-dashed border-line p-3 text-center text-xs text-ink-faint">
-                    Henüz çizim eklenmedi.
+                    Henüz çizim yok.
                   </p>
                 ) : (
                   drawings.map((d) => (
-                    <div
-                      key={d.id}
-                      className="flex items-center justify-between gap-2 rounded-md border border-line bg-subtle px-2.5 py-2 text-xs"
-                    >
+                    <div key={d.id} className="flex items-center justify-between gap-2 rounded-md border border-line bg-subtle px-2.5 py-2 text-xs">
                       <div className="flex min-w-0 items-center gap-2">
-                        <span
-                          className="h-2.5 w-2.5 shrink-0 rounded-sm"
-                          style={{ backgroundColor: d.color }}
-                        />
+                        <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: d.color }} />
                         <div className="min-w-0">
                           <p className="truncate font-semibold text-ink">
                             {d.label || DRAWING_TOOLS.find((t) => t.id === d.tool)?.label || d.tool}
                           </p>
                           <p className="font-mono text-[10px] text-ink-faint">
-                            {d.points[0]
-                              ? formatPrice(d.points[0].price, currency)
-                              : ""}
+                            {d.points[0] ? formatPrice(d.points[0].price, currency) : ""}
                           </p>
                         </div>
                       </div>
@@ -1481,7 +1536,6 @@ export function ChartStudio() {
                         type="button"
                         onClick={() => void deleteDrawing(d.id)}
                         className="rounded p-1 text-ink-faint hover:bg-down-soft hover:text-down"
-                        title="Çizimi sil"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -1491,6 +1545,7 @@ export function ChartStudio() {
               </div>
             </div>
 
+            {/* Symbol Switcher */}
             <div className="fw-card p-3.5">
               <h3 className="text-xs font-bold text-ink">Sembol Geçişi</h3>
               <input
@@ -1500,7 +1555,7 @@ export function ChartStudio() {
                 placeholder="Sembol ara..."
                 className="fw-input mt-2 py-1.5 text-xs"
               />
-              <div className="mt-2 max-h-[310px] space-y-0.5 overflow-y-auto pr-1">
+              <div className="mt-2 max-h-[280px] space-y-0.5 overflow-y-auto pr-1">
                 {filteredRailAssets.map((q) => {
                   const selected = q.symbol === symbol;
                   const price = currency === "TRY" ? q.priceTRY : q.priceUSD;
@@ -1511,14 +1566,10 @@ export function ChartStudio() {
                       type="button"
                       onClick={() => {
                         setSymbol(q.symbol);
-                        router.replace(`/grafik?symbol=${encodeURIComponent(q.symbol)}`, {
-                          scroll: false,
-                        });
+                        router.replace(`/grafik?symbol=${encodeURIComponent(q.symbol)}`, { scroll: false });
                       }}
                       className={`flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs transition ${
-                        selected
-                          ? "bg-elevated ring-1 ring-accent/50"
-                          : "hover:bg-subtle"
+                        selected ? "bg-elevated ring-1 ring-accent/50" : "hover:bg-subtle"
                       }`}
                     >
                       <div className="min-w-0">
@@ -1526,12 +1577,8 @@ export function ChartStudio() {
                         <p className="truncate text-[10px] text-ink-faint">{q.name}</p>
                       </div>
                       <div className="text-right font-mono tabular-nums">
-                        <p className="text-[11px] font-semibold text-ink">
-                          {formatPrice(price, currency, true)}
-                        </p>
-                        <p className={`text-[10px] ${isPos ? "text-up" : "text-down"}`}>
-                          {formatPercent(q.changePct24h)}
-                        </p>
+                        <p className="text-[11px] font-semibold text-ink">{formatPrice(price, currency, true)}</p>
+                        <p className={`text-[10px] ${isPos ? "text-up" : "text-down"}`}>{formatPercent(q.changePct24h)}</p>
                       </div>
                     </button>
                   );

@@ -278,7 +278,7 @@ export function AppProvider({
                 "Notification" in window &&
                 Notification.permission === "granted"
               ) {
-                new Notification(`FinWick Alarm: ${quote.shortCode}`, { body: msg });
+                new Notification(`Atlas Alarm: ${quote.shortCode}`, { body: msg });
               }
             }
           } finally {

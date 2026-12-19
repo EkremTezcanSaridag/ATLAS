@@ -7,6 +7,7 @@ import {
   Activity,
   Bell,
   Briefcase,
+  Calculator,
   CandlestickChart,
   LogIn,
   LogOut,
@@ -14,10 +15,12 @@ import {
   Moon,
   Newspaper,
   Search,
+  Settings2,
   Sun,
   X,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
+import { BRAND } from "@/lib/brand";
 import { formatNumber, formatPercent, formatPrice } from "@/lib/format";
 
 const NAV_GROUPS = [
@@ -26,14 +29,16 @@ const NAV_GROUPS = [
     items: [
       { href: "/", label: "Piyasa Özeti", icon: Activity },
       { href: "/grafik", label: "Grafik Stüdyosu", icon: CandlestickChart },
+      { href: "/araclar", label: "Simülasyon & Araçlar", icon: Calculator },
       { href: "/makro", label: "Makro & Haberler", icon: Newspaper },
     ],
   },
   {
-    title: "HESAP & TAKİP",
+    title: "HESAP & SİSTEM",
     items: [
       { href: "/portfoy", label: "Portföyüm", icon: Briefcase },
       { href: "/alarmlar", label: "Fiyat Alarmları", icon: Bell },
+      { href: "/ayarlar", label: "Sistem & Ayarlar", icon: Settings2 },
     ],
   },
 ];
@@ -80,10 +85,10 @@ function BrandLogo() {
       </svg>
       <div className="leading-none">
         <span className="text-[15px] font-bold tracking-tight text-ink">
-          FinWick
+          {BRAND.name}
         </span>
         <span className="ml-1.5 font-mono text-[10px] font-medium text-ink-faint">
-          v1.0
+          v{BRAND.version}
         </span>
       </div>
     </Link>
@@ -127,7 +132,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const sidebarWatchQuotes = useMemo(() => {
     return watchlist
-      .slice(0, 6)
+      .slice(0, 5)
       .map((sym) => quoteMap.get(sym))
       .filter((q): q is NonNullable<typeof q> => Boolean(q));
   }, [watchlist, quoteMap]);
@@ -140,7 +145,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-panel">
-      {/* Brand Header */}
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-line px-4">
         <BrandLogo />
         <button
@@ -153,8 +157,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </button>
       </div>
 
-      {/* Navigation Groups */}
-      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+      <div className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
         {NAV_GROUPS.map((group) => (
           <div key={group.title}>
             <p className="mb-1.5 px-2.5 font-mono text-[10px] font-semibold tracking-wider text-ink-faint">
@@ -181,7 +184,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     onClick={() => setMobileOpen(false)}
                     className={`group flex items-center justify-between rounded-md px-2.5 py-2 text-[13px] font-medium transition ${
                       isActive
-                        ? "bg-elevated text-ink font-semibold"
+                        ? "bg-elevated font-semibold text-ink"
                         : "text-ink-muted hover:bg-subtle hover:text-ink"
                     }`}
                   >
@@ -216,15 +219,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         ))}
 
-        {/* Pinned Live Watchlist inside Sidebar */}
+        {/* Live Watchlist */}
         <div className="border-t border-line pt-4">
           <div className="mb-2 flex items-center justify-between px-2.5">
             <span className="font-mono text-[10px] font-semibold tracking-wider text-ink-faint">
               İZLEME LİSTESİ
             </span>
-            <span className="font-mono text-[10px] text-ink-faint">
-              {watchlist.length}
-            </span>
+            <span className="font-mono text-[10px] text-ink-faint">{watchlist.length}</span>
           </div>
           <div className="space-y-0.5">
             {sidebarWatchQuotes.length === 0 ? (
@@ -262,7 +263,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
 
-      {/* Bottom Controls: Theme Toggle + User Session */}
+      {/* Bottom Theme + User Controls */}
       <div className="shrink-0 space-y-2 border-t border-line p-3">
         <button
           type="button"
@@ -334,28 +335,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen bg-app text-ink">
-      {/* Desktop Persistent Sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-[236px] shrink-0 border-r border-line lg:block">
+      <aside className="sticky top-0 hidden h-screen w-[236px] shrink-0 border-r border-line lg:block print:hidden">
         {sidebarContent}
       </aside>
 
-      {/* Mobile Drawer Sidebar */}
       {mobileOpen ? (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-black/60"
-            onClick={() => setMobileOpen(false)}
-          />
+        <div className="fixed inset-0 z-50 flex lg:hidden print:hidden">
+          <div className="fixed inset-0 bg-black/60" onClick={() => setMobileOpen(false)} />
           <aside className="relative z-10 h-full w-64 border-r border-line">
             {sidebarContent}
           </aside>
         </div>
       ) : null}
 
-      {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Compact Top Utility Bar */}
-        <header className="sticky top-0 z-30 border-b border-line bg-panel/95 backdrop-blur-md">
+        <header className="sticky top-0 z-30 border-b border-line bg-panel/95 backdrop-blur-md print:hidden">
           <div className="flex h-12 items-center justify-between gap-3 px-4">
             <div className="flex flex-1 items-center gap-3">
               <button
@@ -367,7 +361,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Menu className="h-4 w-4" />
               </button>
 
-              {/* Quick Symbol Jump Search */}
               <div className="relative w-full max-w-xs">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint" />
                 <input
@@ -414,7 +407,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            {/* Right Utility Controls */}
             <div className="flex items-center gap-3">
               {snapshot ? (
                 <div className="hidden items-center gap-3 font-mono text-[11px] text-ink-muted xl:flex">
@@ -432,7 +424,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     </strong>
                   </span>
                   <span className="text-line-strong">|</span>
-                  <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-ink-faint">
+                  <Link
+                    href="/ayarlar"
+                    className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-ink-faint hover:text-ink"
+                  >
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
                         snapshot.mode === "LIVE" ? "bg-up" : "bg-accent"
@@ -443,11 +438,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       : snapshot.mode === "HYBRID"
                         ? "Hibrit"
                         : "Simülasyon"}
-                  </span>
+                  </Link>
                 </div>
               ) : null}
 
-              {/* Currency Switcher */}
               <div className="flex items-center rounded-md border border-line bg-subtle p-0.5 font-mono text-[11px] font-semibold">
                 <button
                   type="button"
@@ -475,7 +469,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          {/* Slim Ticker Tape */}
           <div className="overflow-hidden border-t border-line bg-subtle/70 py-1">
             {tickerQuotes.length > 0 ? (
               <div className="animate-marquee flex items-center gap-5 px-4">
@@ -500,21 +493,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 })}
               </div>
             ) : (
-              <div className="px-4 font-mono text-[10px] text-ink-faint">
-                Veriler yükleniyor...
-              </div>
+              <div className="px-4 font-mono text-[10px] text-ink-faint">Veriler yükleniyor...</div>
             )}
           </div>
         </header>
 
-        {/* Page Container */}
         <main className="mx-auto w-full max-w-[1360px] flex-1 p-4 sm:p-5">
           {children}
         </main>
 
-        <footer className="mt-8 border-t border-line px-5 py-4">
+        <footer className="mt-8 border-t border-line px-5 py-4 print:hidden">
           <div className="mx-auto flex max-w-[1360px] flex-col items-center justify-between gap-2 text-[11px] text-ink-faint sm:flex-row">
-            <span>FinWick — Piyasa, Portföy ve Teknik Analiz Çalışma Alanı</span>
+            <span>
+              {BRAND.name} — {BRAND.tagline}
+            </span>
             <span>Veriler bilgilendirme amaçlıdır; yatırım tavsiyesi değildir.</span>
           </div>
         </footer>

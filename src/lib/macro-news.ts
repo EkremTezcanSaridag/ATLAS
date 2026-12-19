@@ -135,7 +135,7 @@ async function fetchRssFeed(url: string, sourceName: string): Promise<NewsItem[]
   try {
     const res = await fetch(url, {
       signal: controller.signal,
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; FinWick/1.0)" },
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; AtlasFinance/1.2)" },
       cache: "no-store",
     });
     if (!res.ok) return [];
@@ -156,7 +156,7 @@ function getCuratedFallbackNews(): NewsItem[] {
       title: "Merkez bankalarının altın talebi küresel ons fiyatını yüksek bölgede tutuyor",
       summary:
         "Küresel rezerv çeşitlendirme eğilimi ve reel faiz beklentileri ons altın ile yurt içi gram altın fiyatlamasında destekleyici zemin oluşturuyor.",
-      source: "FinWick Makro Masası",
+      source: "Atlas Makro Masası",
       url: "https://www.gold.org",
       category: "ALTIN",
       sentiment: "POZITIF",
@@ -168,7 +168,7 @@ function getCuratedFallbackNews(): NewsItem[] {
       title: "TCMB Para Politikası Kurulu faiz ve likidite mesajları piyasaların odağında",
       summary:
         "Enflasyon ana eğilimindeki seyir, sıkı para politikası duruşu ve TL mevduat/tahvil getirileri BIST bankacılık ve kur dengesi açısından yakından izleniyor.",
-      source: "FinWick Makro Masası",
+      source: "Atlas Makro Masası",
       url: "https://www.tcmb.gov.tr",
       category: "MAKRO",
       sentiment: "NOTR",
@@ -180,7 +180,7 @@ function getCuratedFallbackNews(): NewsItem[] {
       title: "Fed tutanakları öncesi ABD tahvil faizleri ve Dolar Endeksi (DXY) dengeleniyor",
       summary:
         "ABD enflasyon ve istihdam verilerinin ardından FOMC üyelerinin faiz patikasına yönelik yönlendirmeleri riskli varlıklarda yön arayışını belirliyor.",
-      source: "FinWick Makro Masası",
+      source: "Atlas Makro Masası",
       url: "https://www.federalreserve.gov",
       category: "MAKRO",
       sentiment: "TEMKINLI",
@@ -192,7 +192,7 @@ function getCuratedFallbackNews(): NewsItem[] {
       title: "Bitcoin ve Ethereum spot ETF girişleri kripto piyasasında likiditeyi artırıyor",
       summary:
         "Kurumsal talep ve zincir üstü borsa rezervlerindeki azalış, BTC başta olmak üzere büyük piyasa değerli kripto varlıklarda volatiliteyi canlı tutuyor.",
-      source: "FinWick Kripto Özeti",
+      source: "Atlas Kripto Özeti",
       url: "https://coinmarketcap.com",
       category: "KRIPTO",
       sentiment: "POZITIF",
@@ -204,7 +204,7 @@ function getCuratedFallbackNews(): NewsItem[] {
       title: "BIST 30'da havacılık ve savunma hisseleri bilanço beklentileriyle öne çıkıyor",
       summary:
         "Yabancı takas oranı ve ihracat ağırlıklı şirketlerin döviz bazlı gelir yapısı, endeks genelinde seçici hisse hareketlerini destekliyor.",
-      source: "FinWick Borsa Notu",
+      source: "Atlas Borsa Notu",
       url: "https://www.borsaistanbul.com",
       category: "BORSA",
       sentiment: "POZITIF",
@@ -216,7 +216,7 @@ function getCuratedFallbackNews(): NewsItem[] {
       title: "Yapay zekâ veri merkezi yatırımları ABD yarı iletken hisselerini gündemde tutuyor",
       summary:
         "Bulut sağlayıcılarının artan sermaye harcamaları NVIDIA ve büyük teknoloji şirketlerinin kârlılık tahminlerine pozitif yansıyor.",
-      source: "FinWick Global",
+      source: "Atlas Global",
       url: "https://finance.yahoo.com",
       category: "BORSA",
       sentiment: "POZITIF",
@@ -228,7 +228,7 @@ function getCuratedFallbackNews(): NewsItem[] {
       title: "Gümüşte endüstriyel güneş enerjisi talebi altın/gümüş rasyosunu baskılıyor",
       summary:
         "Fotovoltaik panel üretimi ve elektrikli araç bileşenlerinden gelen fiziksel talep, gram ve ons gümüşte orta vadeli görünümü canlı tutuyor.",
-      source: "FinWick Emtia Masası",
+      source: "Atlas Emtia Masası",
       url: "https://www.silverinstitute.org",
       category: "ALTIN",
       sentiment: "POZITIF",
@@ -240,7 +240,7 @@ function getCuratedFallbackNews(): NewsItem[] {
       title: "Kuyumcularda alış-satış makası yüksek oynaklık günlerinde genişleyebiliyor",
       summary:
         "Kısa vadeli al-sat yerine kademeli birikim yapan yatırımcılar için 24 ayar gram altın ile 22 ayar işçilikli ürünler arasındaki makas farkı kritik önem taşıyor.",
-      source: "FinWick Rehber",
+      source: "Atlas Rehber",
       url: "#",
       category: "ALTIN",
       sentiment: "TEMKINLI",

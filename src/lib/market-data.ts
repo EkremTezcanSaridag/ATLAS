@@ -10,7 +10,8 @@ import {
   getAssetBySymbol,
 } from "@/lib/assets";
 
-export type Timeframe = "15m" | "1H" | "4H" | "1D" | "1W";
+export type Timeframe = "15m" | "1H" | "4H" | "1D" | "1W" | "1M";
+export type HistoryRange = "3M" | "1Y" | "3Y" | "5Y" | "10Y" | "MAX";
 
 export interface MarketQuote {
   symbol: string;
@@ -59,7 +60,122 @@ export interface CandlePoint {
   volume: number;
 }
 
-// Deterministic pseudo-random helper for consistent simulation
+// Historical yearly anchor multipliers (relative to current 2026 price = 1.0)
+// Allows realistic 10–16 year back-history (2010 -> 2026) even when offline/simulated
+const HISTORICAL_PROFILES: Record<string, Array<[number, number]>> = {
+  // Turkish TRY Gold / Metals (reflects both global gold + USD/TRY secular trend)
+  METAL_TRY: [
+    [2010, 0.011],
+    [2012, 0.016],
+    [2014, 0.015],
+    [2016, 0.022],
+    [2018, 0.036],
+    [2019, 0.048],
+    [2020, 0.075],
+    [2021, 0.130],
+    [2022, 0.182],
+    [2023, 0.325],
+    [2024, 0.495],
+    [2025, 0.780],
+    [2026, 1.000],
+  ],
+  // Global USD Gold / Silver / Platinum
+  METAL_USD: [
+    [2010, 0.28],
+    [2012, 0.38],
+    [2015, 0.26],
+    [2018, 0.29],
+    [2019, 0.34],
+    [2020, 0.43],
+    [2021, 0.41],
+    [2022, 0.42],
+    [2023, 0.47],
+    [2024, 0.62],
+    [2025, 0.84],
+    [2026, 1.00],
+  ],
+  // Crypto (realistic multi-cycle bull/bear structure from 2015 -> 2026)
+  CRYPTO: [
+    [2015, 0.004],
+    [2017, 0.145],
+    [2018, 0.038],
+    [2019, 0.074],
+    [2020, 0.295],
+    [2021, 0.560],
+    [2022, 0.175],
+    [2023, 0.430],
+    [2024, 0.780],
+    [2025, 0.910],
+    [2026, 1.000],
+  ],
+  // BIST TRY equities (secular inflation + post-2021 rally)
+  BIST: [
+    [2010, 0.018],
+    [2013, 0.026],
+    [2016, 0.032],
+    [2018, 0.045],
+    [2020, 0.068],
+    [2021, 0.115],
+    [2022, 0.340],
+    [2023, 0.560],
+    [2024, 0.740],
+    [2025, 0.880],
+    [2026, 1.000],
+  ],
+  // US Tech / Large-Cap equities (USD)
+  US_STOCK: [
+    [2010, 0.06],
+    [2013, 0.11],
+    [2016, 0.18],
+    [2018, 0.27],
+    [2019, 0.34],
+    [2020, 0.49],
+    [2021, 0.64],
+    [2022, 0.46],
+    [2023, 0.68],
+    [2024, 0.84],
+    [2025, 0.93],
+    [2026, 1.00],
+  ],
+};
+
+// USD/TRY historical anchor for converting TRY <-> USD candles accurately in simulation
+const USDTRY_ANCHORS: Array<[number, number]> = [
+  [2010, 1.52],
+  [2012, 1.80],
+  [2014, 2.20],
+  [2016, 3.05],
+  [2018, 5.25],
+  [2019, 5.95],
+  [2020, 7.45],
+  [2021, 13.30],
+  [2022, 18.70],
+  [2023, 29.50],
+  [2024, 35.30],
+  [2025, 39.60],
+  [2026, FALLBACK_USDTRY],
+];
+
+function interpolateProfile(anchors: Array<[number, number]>, yearFloat: number): number {
+  if (yearFloat <= anchors[0][0]) return anchors[0][1];
+  const last = anchors[anchors.length - 1];
+  if (yearFloat >= last[0]) return last[1];
+
+  for (let i = 0; i < anchors.length - 1; i++) {
+    const [y0, v0] = anchors[i];
+    const [y1, v1] = anchors[i + 1];
+    if (yearFloat >= y0 && yearFloat <= y1) {
+      const t = (yearFloat - y0) / (y1 - y0);
+      // Exponential interpolation feels natural for multi-year financial compounding
+      if (v0 > 0 && v1 > 0) {
+        return v0 * Math.pow(v1 / v0, t);
+      }
+      return v0 + (v1 - v0) * t;
+    }
+  }
+  return last[1];
+}
+
 function hashString(str: string): number {
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) {
@@ -74,14 +190,13 @@ function seededNoise(seed: number): number {
   return x - Math.floor(x);
 }
 
-// Live smooth drift so simulated prices gently tick every few seconds
 function computeSimulatedDrift(symbol: string, volatility: number): {
   multiplier: number;
   changePct24h: number;
   sparkline: number[];
 } {
   const seed = hashString(symbol) * 1000;
-  const bucket = Math.floor(Date.now() / 4000); // ticks every 4 seconds
+  const bucket = Math.floor(Date.now() / 4000);
   const slowWave = Math.sin(bucket * 0.015 + seed) * volatility * 1.1;
   const fastWave = Math.sin(bucket * 0.27 + seed * 3.1) * volatility * 0.14;
   const microJitter = (seededNoise(bucket + seed) - 0.5) * volatility * 0.12;
@@ -96,7 +211,7 @@ function computeSimulatedDrift(symbol: string, volatility: number): {
     const stepSeed = seed * 13.7 + Math.floor(bucket / 12) + i * 2.13;
     const n1 = seededNoise(stepSeed) - 0.5;
     const n2 = seededNoise(stepSeed * 3.7 + 19.1) - 0.5;
-    const drift = (rawChangePct / 100) / 28;
+    const drift = rawChangePct / 100 / 28;
     const step = (n1 * 0.7 + n2 * 0.5) * volatility * 0.55 + drift;
     walk = Math.max(0.75, walk * (1 + step));
     sparkline.push(walk);
@@ -112,8 +227,20 @@ interface RawLiveTicker {
   low24h?: number;
 }
 
+export const marketDiagnostics = {
+  lastFetchMs: 0,
+  cacheHits: 0,
+  cacheMisses: 0,
+  lastMode: "SIMULATED" as "LIVE" | "HYBRID" | "SIMULATED",
+  lastLiveCount: 0,
+  lastUpdatedAt: new Date().toISOString(),
+};
+
 let cachedSnapshot: { data: MarketSnapshot; expiresAt: number } | null = null;
-const candleCache = new Map<string, { data: CandlePoint[]; source: "LIVE" | "SIMULATED"; expiresAt: number }>();
+const candleCache = new Map<
+  string,
+  { data: CandlePoint[]; source: "LIVE" | "SIMULATED"; expiresAt: number }
+>();
 
 async function fetchWithTimeout(url: string, timeoutMs = 2800): Promise<Response> {
   const controller = new AbortController();
@@ -122,7 +249,7 @@ async function fetchWithTimeout(url: string, timeoutMs = 2800): Promise<Response
     return await fetch(url, {
       signal: controller.signal,
       headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; FinWick/1.0)",
+        "User-Agent": "Mozilla/5.0 (compatible; AtlasFinance/1.2)",
         Accept: "application/json",
       },
       cache: "no-store",
@@ -164,7 +291,7 @@ async function fetchBinanceTickers(): Promise<Map<string, RawLiveTicker>> {
       }
     }
   } catch {
-    // Graceful fallback handled by caller
+    // fallback handled gracefully
   }
   return result;
 }
@@ -215,7 +342,6 @@ async function fetchYahooTickers(): Promise<Map<string, RawLiveTicker>> {
     ...ASSET_CATALOG.filter((a) => a.yahooSymbol && !a.binanceSymbol).map((a) => a.yahooSymbol!),
   ];
 
-  // Probe USDTRY first; if unreachable (e.g. offline sandbox), skip all remaining calls immediately
   const probe = await fetchYahooSingle("USDTRY=X");
   if (!probe) return result;
   result.set("USDTRY=X", probe);
@@ -235,10 +361,13 @@ async function fetchYahooTickers(): Promise<Map<string, RawLiveTicker>> {
 export async function getMarketSnapshot(forceRefresh = false): Promise<MarketSnapshot> {
   const now = Date.now();
   if (!forceRefresh && cachedSnapshot && cachedSnapshot.expiresAt > now) {
+    marketDiagnostics.cacheHits++;
     return cachedSnapshot.data;
   }
 
-  // Fetch Binance and Yahoo in parallel
+  marketDiagnostics.cacheMisses++;
+  const t0 = Date.now();
+
   const [binanceMap, yahooMap] = await Promise.all([
     fetchBinanceTickers(),
     fetchYahooTickers(),
@@ -254,7 +383,6 @@ export async function getMarketSnapshot(forceRefresh = false): Promise<MarketSna
   const usdTryChangePct = usdTryLive ? usdTryLive.changePct24h : usdDrift.changePct24h;
   const eurTryChangePct = eurTryLive ? eurTryLive.changePct24h : eurDrift.changePct24h;
 
-  // Determine live/fallback XAUUSD & XAGUSD first so Turkish gold & silver derive accurately
   const xauLive = yahooMap.get("GC=F") ?? binanceMap.get("PAXGUSDT");
   const xauDrift = computeSimulatedDrift("XAUUSD", 0.01);
   const xauPriceUSD = xauLive ? xauLive.price : round2(FALLBACK_XAUUSD * xauDrift.multiplier);
@@ -332,7 +460,6 @@ export async function getMarketSnapshot(forceRefresh = false): Promise<MarketSna
     const high24hUSD = asset.nativeCurrency === "USD" ? estHighNative : estHighNative / usdTry;
     const low24hUSD = asset.nativeCurrency === "USD" ? estLowNative : estLowNative / usdTry;
 
-    // Scale sparkline around final priceTRY so shapes look natural
     const lastSpark = sim.sparkline[sim.sparkline.length - 1] || 1;
     const sparkline = sim.sparkline.map((v) => round4((v / lastSpark) * priceTRY));
 
@@ -378,7 +505,11 @@ export async function getMarketSnapshot(forceRefresh = false): Promise<MarketSna
     updatedAt,
   };
 
-  // Cache for 8 seconds so polling ticks stay responsive without hammering upstream
+  marketDiagnostics.lastFetchMs = Date.now() - t0;
+  marketDiagnostics.lastMode = mode;
+  marketDiagnostics.lastLiveCount = liveCount;
+  marketDiagnostics.lastUpdatedAt = updatedAt;
+
   cachedSnapshot = { data: snapshot, expiresAt: now + 8000 };
   return snapshot;
 }
@@ -389,6 +520,7 @@ const TF_SECONDS: Record<Timeframe, number> = {
   "4H": 4 * 60 * 60,
   "1D": 24 * 60 * 60,
   "1W": 7 * 24 * 60 * 60,
+  "1M": 30 * 24 * 60 * 60,
 };
 
 const BINANCE_TF: Record<Timeframe, string> = {
@@ -397,57 +529,156 @@ const BINANCE_TF: Record<Timeframe, string> = {
   "4H": "4h",
   "1D": "1d",
   "1W": "1w",
+  "1M": "1M",
 };
 
-const YAHOO_TF: Record<Timeframe, { range: string; interval: string }> = {
-  "15m": { range: "5d", interval: "15m" },
-  "1H": { range: "1mo", interval: "60m" },
-  "4H": { range: "3mo", interval: "60m" },
-  "1D": { range: "1y", interval: "1d" },
-  "1W": { range: "5y", interval: "1wk" },
+const RANGE_DAYS: Record<HistoryRange, number> = {
+  "3M": 95,
+  "1Y": 365,
+  "3Y": 365 * 3,
+  "5Y": 365 * 5,
+  "10Y": 365 * 10,
+  MAX: 365 * 16, // Back to 2010!
 };
 
-function generateRealisticCandles(
-  symbol: string,
+function resolveYahooParams(
   timeframe: Timeframe,
-  targetClose: number,
-  volatility: number,
-  count = 160
+  range: HistoryRange
+): { range: string; interval: string } {
+  if (timeframe === "15m") return { range: "5d", interval: "15m" };
+  if (timeframe === "1H") return { range: "2mo", interval: "60m" };
+  if (timeframe === "4H") return { range: "6mo", interval: "60m" };
+  if (timeframe === "1M") {
+    return { range: range === "3M" || range === "1Y" ? "5y" : "max", interval: "1mo" };
+  }
+  if (timeframe === "1W") {
+    const r = range === "3M" || range === "1Y" ? "3y" : range === "3Y" ? "5y" : range === "5Y" ? "5y" : range === "10Y" ? "10y" : "max";
+    return { range: r, interval: "1wk" };
+  }
+  // 1D
+  const rMap: Record<HistoryRange, string> = {
+    "3M": "3mo",
+    "1Y": "1y",
+    "3Y": "5y",
+    "5Y": "5y",
+    "10Y": "10y",
+    MAX: "max",
+  };
+  return { range: rMap[range], interval: "1d" };
+}
+
+function getProfileForAsset(asset: AssetDefinition, currency: "TRY" | "USD"): Array<[number, number]> {
+  if (asset.category === "CRYPTO") {
+    if (currency === "TRY") {
+      // Combine Crypto USD curve with USD/TRY historical curve
+      return HISTORICAL_PROFILES.CRYPTO.map(([yr, mult]) => {
+        const fxAtYr = interpolateProfile(USDTRY_ANCHORS, yr);
+        const fxRatio = fxAtYr / FALLBACK_USDTRY;
+        return [yr, mult * fxRatio];
+      });
+    }
+    return HISTORICAL_PROFILES.CRYPTO;
+  }
+
+  if (asset.category === "METAL") {
+    return currency === "TRY" ? HISTORICAL_PROFILES.METAL_TRY : HISTORICAL_PROFILES.METAL_USD;
+  }
+
+  if (asset.category === "BIST") {
+    if (currency === "USD") {
+      return HISTORICAL_PROFILES.BIST.map(([yr, mult]) => {
+        const fxAtYr = interpolateProfile(USDTRY_ANCHORS, yr);
+        return [yr, mult / (fxAtYr / FALLBACK_USDTRY)];
+      });
+    }
+    return HISTORICAL_PROFILES.BIST;
+  }
+
+  // US_STOCK
+  if (currency === "TRY") {
+    return HISTORICAL_PROFILES.US_STOCK.map(([yr, mult]) => {
+      const fxAtYr = interpolateProfile(USDTRY_ANCHORS, yr);
+      return [yr, mult * (fxAtYr / FALLBACK_USDTRY)];
+    });
+  }
+  return HISTORICAL_PROFILES.US_STOCK;
+}
+
+function generateDeepHistoricalCandles(
+  asset: AssetDefinition,
+  timeframe: Timeframe,
+  range: HistoryRange,
+  currency: "TRY" | "USD",
+  targetClose: number
 ): CandlePoint[] {
   const stepSec = TF_SECONDS[timeframe];
   const nowSec = Math.floor(Date.now() / 1000);
   const alignedEnd = Math.floor(nowSec / stepSec) * stepSec;
-  const seedBase = hashString(`${symbol}:${timeframe}`) * 5000;
 
-  // Scale volatility by timeframe relative to 1D
+  // Determine bar count based on requested range and timeframe (capped cleanly for fast rendering)
+  const desiredDays = RANGE_DAYS[range];
+  let count: number;
+  if (timeframe === "15m") count = 240;
+  else if (timeframe === "1H") count = 320;
+  else if (timeframe === "4H") count = 420;
+  else if (timeframe === "1D") count = Math.min(2600, Math.max(90, Math.round(desiredDays)));
+  else if (timeframe === "1W") count = Math.min(840, Math.max(80, Math.round(desiredDays / 7)));
+  else count = Math.min(200, Math.max(36, Math.round(desiredDays / 30))); // 1M -> up to 16 years!
+
+  // Crypto didn't trade before 2015 in most retail markets
+  const minEpoch = asset.category === "CRYPTO"
+    ? Math.floor(new Date("2015-01-01T00:00:00Z").getTime() / 1000)
+    : Math.floor(new Date("2010-01-01T00:00:00Z").getTime() / 1000);
+
+  const maxPossibleBars = Math.max(24, Math.floor((alignedEnd - minEpoch) / stepSec));
+  count = Math.min(count, maxPossibleBars);
+
+  const profile = getProfileForAsset(asset, currency);
+  const seedBase = hashString(`${asset.symbol}:${timeframe}:hist`) * 9000;
   const tfScale = Math.sqrt(stepSec / 86400);
-  const barVol = Math.max(0.0025, volatility * tfScale * 0.85);
+  const barVol = Math.max(0.003, Math.min(0.11, asset.volatility * tfScale * 0.85));
 
-  // Build normalized random walk backward/forward then anchor exact final close to targetClose
-  const rawCloses: number[] = [100];
-  for (let i = 1; i < count; i++) {
-    const r1 = seededNoise(seedBase + i * 1.37) - 0.49;
-    const r2 = seededNoise(seedBase + i * 7.91) - 0.5;
-    const trend = Math.sin((i / count) * Math.PI * 2.4 + seedBase) * barVol * 0.28;
-    const ret = (r1 + r2 * 0.6) * barVol * 1.45 + trend;
-    const next = Math.max(20, rawCloses[i - 1] * (1 + ret));
-    rawCloses.push(next);
+  // First build stationary mean-reverting cyclical noise so prices fluctuate organically AROUND the historical anchor curve
+  const noiseCurve: number[] = [];
+  let dev = 0;
+  for (let i = 0; i < count; i++) {
+    const r1 = seededNoise(seedBase + i * 1.73) - 0.5;
+    const r2 = seededNoise(seedBase + i * 5.29 + 17) - 0.5;
+    const shock = (r1 * 0.75 + r2 * 0.45) * barVol * 2.1;
+    // Ornstein-Uhlenbeck mean reversion keeps multi-year trajectory faithful to historical anchors
+    dev = dev * 0.94 + shock;
+    dev = Math.max(-0.28, Math.min(0.28, dev));
+    noiseCurve.push(dev);
+  }
+  const endDev = noiseCurve[count - 1];
+
+  const rawCloses: number[] = [];
+  const timestamps: number[] = [];
+
+  for (let i = 0; i < count; i++) {
+    const time = alignedEnd - (count - 1 - i) * stepSec;
+    timestamps.push(time);
+    const dt = new Date(time * 1000);
+    const yearFloat = dt.getUTCFullYear() + dt.getUTCMonth() / 12 + dt.getUTCDate() / 365;
+    const anchorMult = interpolateProfile(profile, yearFloat);
+    const adjustedDev = noiseCurve[i] - endDev * (i / Math.max(1, count - 1));
+    rawCloses.push(Math.max(0.0001, anchorMult * Math.exp(adjustedDev)));
   }
 
   const scaleFactor = targetClose / rawCloses[rawCloses.length - 1];
   const candles: CandlePoint[] = [];
 
   for (let i = 0; i < count; i++) {
-    const time = alignedEnd - (count - 1 - i) * stepSec;
+    const time = timestamps[i];
     const close = rawCloses[i] * scaleFactor;
-    const open = i === 0 ? close * (1 - barVol * 0.2) : rawCloses[i - 1] * scaleFactor;
-    const wickUp = Math.abs(seededNoise(seedBase + i * 3.31)) * barVol * 0.75;
-    const wickDown = Math.abs(seededNoise(seedBase + i * 5.77)) * barVol * 0.75;
+    const open = i === 0 ? close * (1 - barVol * 0.18) : rawCloses[i - 1] * scaleFactor;
+    const wickUp = Math.abs(seededNoise(seedBase + i * 3.31)) * barVol * 0.78;
+    const wickDown = Math.abs(seededNoise(seedBase + i * 6.17)) * barVol * 0.78;
     const high = Math.max(open, close) * (1 + wickUp);
     const low = Math.min(open, close) * (1 - wickDown);
     const bodyMove = Math.abs(close - open) / Math.max(open, 0.0001);
-    const baseVol = 1200 + seededNoise(seedBase + i * 11.1) * 4500;
-    const volume = Math.round(baseVol * (1 + (bodyMove / barVol) * 1.6));
+    const baseVol = 1500 + seededNoise(seedBase + i * 11.3) * 5200;
+    const volume = Math.round(baseVol * (1 + (bodyMove / Math.max(barVol, 0.001)) * 1.4));
 
     candles.push({
       time,
@@ -465,48 +696,60 @@ function generateRealisticCandles(
 export async function getAssetCandles(
   symbol: string,
   timeframe: Timeframe = "1D",
-  currency: "TRY" | "USD" = "TRY"
+  currency: "TRY" | "USD" = "TRY",
+  range: HistoryRange = "5Y"
 ): Promise<{
   quote: MarketQuote;
   candles: CandlePoint[];
   source: "LIVE" | "SIMULATED";
   currency: "TRY" | "USD";
+  timeframe: Timeframe;
+  range: HistoryRange;
 }> {
   const snapshot = await getMarketSnapshot();
   const asset = getAssetBySymbol(symbol) ?? ASSET_CATALOG[0];
   const quote =
     snapshot.quotes.find((q) => q.symbol === asset.symbol) ?? snapshot.quotes[0];
 
-  const cacheKey = `${asset.symbol}:${timeframe}:${currency}`;
+  const cacheKey = `${asset.symbol}:${timeframe}:${currency}:${range}`;
   const now = Date.now();
   const cached = candleCache.get(cacheKey);
   if (cached && cached.expiresAt > now) {
-    return { quote, candles: cached.data, source: cached.source, currency };
+    return { quote, candles: cached.data, source: cached.source, currency, timeframe, range };
   }
 
   const usdTry = snapshot.fx.usdTry;
   let liveCandles: CandlePoint[] | null = null;
 
-  // 1. Try Binance Klines for crypto (or PAXG for gold proxy)
+  // 1. Try Binance Klines (up to 1000 bars — covers 2017->2026 on 1W/1M and ~3Y on 1D)
   if (asset.binanceSymbol) {
     try {
       const interval = BINANCE_TF[timeframe];
+      const limit = timeframe === "1D" || timeframe === "1W" || timeframe === "1M" ? 1000 : 300;
       const res = await fetchWithTimeout(
-        `https://api.binance.com/api/v3/klines?symbol=${asset.binanceSymbol}&interval=${interval}&limit=160`,
-        2800
+        `https://api.binance.com/api/v3/klines?symbol=${asset.binanceSymbol}&interval=${interval}&limit=${limit}`,
+        3000
       );
       if (res.ok) {
         const rows = (await res.json()) as Array<Array<string | number>>;
-        const mult = currency === "TRY" ? usdTry : 1;
         const parsed: CandlePoint[] = rows
-          .map((row) => ({
-            time: Math.floor(Number(row[0]) / 1000),
-            open: round4(Number(row[1]) * mult),
-            high: round4(Number(row[2]) * mult),
-            low: round4(Number(row[3]) * mult),
-            close: round4(Number(row[4]) * mult),
-            volume: Math.round(Number(row[5]) || 0),
-          }))
+          .map((row) => {
+            const ts = Math.floor(Number(row[0]) / 1000);
+            const dt = new Date(ts * 1000);
+            const yr = dt.getUTCFullYear() + dt.getUTCMonth() / 12;
+            const fxMult =
+              currency === "TRY"
+                ? Math.min(usdTry, interpolateProfile(USDTRY_ANCHORS, yr) * (usdTry / FALLBACK_USDTRY))
+                : 1;
+            return {
+              time: ts,
+              open: round4(Number(row[1]) * fxMult),
+              high: round4(Number(row[2]) * fxMult),
+              low: round4(Number(row[3]) * fxMult),
+              close: round4(Number(row[4]) * fxMult),
+              volume: Math.round(Number(row[5]) || 0),
+            };
+          })
           .filter((c) => Number.isFinite(c.close) && c.close > 0);
         if (parsed.length > 20) {
           liveCandles = parsed;
@@ -517,14 +760,17 @@ export async function getAssetCandles(
     }
   }
 
-  // 2. Try Yahoo Finance candles for stocks & metals
-  const yahooSym = asset.yahooSymbol ?? (asset.derivedFromGoldGram ? "GC=F" : asset.derivedFromSilverGram ? "SI=F" : undefined);
+  // 2. Try Yahoo Finance deep historical range (up to 10y / max -> 2005-2026!)
+  const yahooSym =
+    asset.yahooSymbol ??
+    (asset.derivedFromGoldGram ? "GC=F" : asset.derivedFromSilverGram ? "SI=F" : undefined);
+
   if (!liveCandles && yahooSym) {
     try {
-      const { range, interval } = YAHOO_TF[timeframe];
+      const { range: yRange, interval: yInterval } = resolveYahooParams(timeframe, range);
       const res = await fetchWithTimeout(
-        `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSym)}?range=${range}&interval=${interval}`,
-        2800
+        `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSym)}?range=${yRange}&interval=${yInterval}`,
+        3200
       );
       if (res.ok) {
         const json = (await res.json()) as {
@@ -547,20 +793,6 @@ export async function getAssetCandles(
         const ts = r?.timestamp ?? [];
         const q = r?.indicators?.quote?.[0];
         if (q && ts.length > 20) {
-          let factor = 1;
-          if (asset.derivedFromGoldGram) {
-            // Yahoo GC=F is USD/oz -> convert to gram TRY or USD
-            factor =
-              (asset.derivedFromGoldGram / TROY_OUNCE_GRAMS) *
-              (currency === "TRY" ? usdTry : 1);
-          } else if (asset.derivedFromSilverGram) {
-            factor = (1 / TROY_OUNCE_GRAMS) * (currency === "TRY" ? usdTry : 1);
-          } else if (asset.nativeCurrency === "TRY" && currency === "USD") {
-            factor = 1 / usdTry;
-          } else if (asset.nativeCurrency === "USD" && currency === "TRY") {
-            factor = usdTry;
-          }
-
           const seen = new Set<number>();
           const parsed: CandlePoint[] = [];
           for (let i = 0; i < ts.length; i++) {
@@ -571,6 +803,24 @@ export async function getAssetCandles(
             if (o == null || h == null || l == null || c == null) continue;
             if (seen.has(ts[i])) continue;
             seen.add(ts[i]);
+
+            const dt = new Date(ts[i] * 1000);
+            const yr = dt.getUTCFullYear() + dt.getUTCMonth() / 12;
+            const histFx = interpolateProfile(USDTRY_ANCHORS, yr) * (usdTry / FALLBACK_USDTRY);
+
+            let factor = 1;
+            if (asset.derivedFromGoldGram) {
+              factor =
+                (asset.derivedFromGoldGram / TROY_OUNCE_GRAMS) *
+                (currency === "TRY" ? histFx : 1);
+            } else if (asset.derivedFromSilverGram) {
+              factor = (1 / TROY_OUNCE_GRAMS) * (currency === "TRY" ? histFx : 1);
+            } else if (asset.nativeCurrency === "TRY" && currency === "USD") {
+              factor = 1 / histFx;
+            } else if (asset.nativeCurrency === "USD" && currency === "TRY") {
+              factor = histFx;
+            }
+
             parsed.push({
               time: ts[i],
               open: round4(o * factor),
@@ -593,11 +843,11 @@ export async function getAssetCandles(
   const targetClose = currency === "TRY" ? quote.priceTRY : quote.priceUSD;
   const candles =
     liveCandles ??
-    generateRealisticCandles(asset.symbol, timeframe, targetClose, asset.volatility, 160);
+    generateDeepHistoricalCandles(asset, timeframe, range, currency, targetClose);
   const source: "LIVE" | "SIMULATED" = liveCandles ? "LIVE" : "SIMULATED";
 
-  candleCache.set(cacheKey, { data: candles, source, expiresAt: now + 45000 });
-  return { quote, candles, source, currency };
+  candleCache.set(cacheKey, { data: candles, source, expiresAt: now + 60000 });
+  return { quote, candles, source, currency, timeframe, range };
 }
 
 function round2(n: number): number {

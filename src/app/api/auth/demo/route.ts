@@ -4,7 +4,7 @@ import { createSession, hashPassword } from "@/lib/auth";
 
 export async function POST() {
   try {
-    const demoEmail = "demo@finwick.app";
+    const demoEmail = "demo@atlas.app";
     let user = await prisma.user.findUnique({ where: { email: demoEmail } });
 
     if (!user) {

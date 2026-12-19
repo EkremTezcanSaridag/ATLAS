@@ -79,7 +79,7 @@ export default function RegisterPage() {
         <div className="p-6 md:col-span-7 sm:p-8">
           <h2 className="text-lg font-bold text-ink">Kayıt Ol</h2>
           <p className="mt-1 text-xs text-ink-muted">
-            Birkaç saniye içinde kişisel FinWick hesabınızı oluşturun.
+            Birkaç saniye içinde kişisel Atlas hesabınızı oluşturun.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">

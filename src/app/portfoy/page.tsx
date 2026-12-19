@@ -5,8 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   CandlestickChart,
+  Download,
   Lock,
   PlusCircle,
+  Printer,
+  ShieldCheck,
   Target,
   Trash2,
 } from "lucide-react";
@@ -119,6 +122,7 @@ export default function PortfolioPage() {
       const pnlPct = totalCost > 0 ? (pnl / totalCost) * 100 : 0;
 
       const valueTRY = unitMarketTRY * item.quantity;
+      const costTRY = unitCostTRY * item.quantity;
 
       return {
         ...item,
@@ -128,6 +132,7 @@ export default function PortfolioPage() {
         pnl,
         pnlPct,
         valueTRY,
+        costTRY,
       };
     });
   }, [items, quoteMap, currency, usdTry]);
@@ -136,6 +141,7 @@ export default function PortfolioPage() {
     let totalValue = 0;
     let totalCost = 0;
     let totalValueTRY = 0;
+    let totalCostTRY = 0;
     const byCategory: Record<AssetCategory, number> = {
       METAL: 0,
       CRYPTO: 0,
@@ -147,13 +153,88 @@ export default function PortfolioPage() {
       totalValue += row.currentVal;
       totalCost += row.totalCost;
       totalValueTRY += row.valueTRY;
+      totalCostTRY += row.costTRY;
       byCategory[row.category] = (byCategory[row.category] ?? 0) + row.currentVal;
     }
 
     const totalPnl = totalValue - totalCost;
     const totalPnlPct = totalCost > 0 ? (totalPnl / totalCost) * 100 : 0;
-    return { totalValue, totalCost, totalPnl, totalPnlPct, totalValueTRY, byCategory };
+
+    // Herfindahl-Hirschman Index (HHI) diversification score across the 4 asset classes
+    let hhi = 0;
+    let dominantCat: AssetCategory = "METAL";
+    let dominantWeight = 0;
+    const cats: AssetCategory[] = ["METAL", "CRYPTO", "BIST", "US_STOCK"];
+    for (const c of cats) {
+      const w = totalValue > 0 ? byCategory[c] / totalValue : 0;
+      hhi += w * w;
+      if (w > dominantWeight) {
+        dominantWeight = w;
+        dominantCat = c;
+      }
+    }
+    // 4-category perfect equal split has HHI = 0.25 -> score 100; single category has HHI = 1.0 -> score 0
+    const diversityScore =
+      totalValue > 0 ? Math.round(Math.max(0, Math.min(100, ((1 - hhi) / 0.75) * 100))) : 0;
+
+    // Estimate real return adjusted against 3-month prorated inflation (~6.3% quarterly benchmark) & USD
+    const nominalTRYReturnPct =
+      totalCostTRY > 0 ? ((totalValueTRY - totalCostTRY) / totalCostTRY) * 100 : 0;
+    const quarterlyCpiBenchmark = 6.35; // 25.4% annual CPI / 4
+    const realReturnPct =
+      ((1 + nominalTRYReturnPct / 100) / (1 + quarterlyCpiBenchmark / 100) - 1) * 100;
+
+    return {
+      totalValue,
+      totalCost,
+      totalPnl,
+      totalPnlPct,
+      totalValueTRY,
+      byCategory,
+      diversityScore,
+      dominantCat,
+      dominantWeightPct: Math.round(dominantWeight * 100),
+      realReturnPct,
+    };
   }, [enrichedItems]);
+
+  const handleExportCsv = () => {
+    const header = [
+      "Sembol",
+      "Varlik",
+      "Kategori",
+      "Miktar",
+      "Ortalama Maliyet",
+      "Maliyet Birimi",
+      `Guncel Deger (${currency})`,
+      `Kar/Zarar (${currency})`,
+      "Kar/Zarar (%)",
+    ];
+    const rows = enrichedItems.map((r) => [
+      r.symbol,
+      `"${r.name.replace(/"/g, '""')}"`,
+      r.category,
+      r.quantity,
+      r.avgCost,
+      r.costCurrency,
+      r.currentVal.toFixed(2),
+      r.pnl.toFixed(2),
+      r.pnlPct.toFixed(2),
+    ]);
+    const csv = "\uFEFF" + [header.join(";"), ...rows.map((r) => r.join(";"))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `atlas-portfoy-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    pushToast({
+      title: "CSV İndirildi",
+      message: "Portföy tablonuz Excel uyumlu UTF-8 CSV formatında indirildi.",
+      variant: "success",
+    });
+  };
 
   const handleAddPosition = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -250,8 +331,8 @@ export default function PortfolioPage() {
           <Lock className="mx-auto h-7 w-7 text-accent" />
           <h1 className="mt-3 text-xl font-bold text-ink">Portföy Takibi</h1>
           <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
-            Altın, kripto, BIST ve ABD hisselerinizi tek portföyde takip etmek ve anlık kâr/zarar
-            analizi görmek için oturum açın.
+            Altın, kripto, BIST ve ABD hisselerinizi tek portföyde takip etmek, risk/çeşitlilik
+            skorunu görmek ve Excel/PDF rapor almak için giriş yapın.
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             <button
@@ -273,14 +354,41 @@ export default function PortfolioPage() {
     );
   }
 
+  const riskLabel =
+    summary.diversityScore >= 70
+      ? { text: "Dengeli Dağılım", cls: "text-up bg-up-soft" }
+      : summary.diversityScore >= 40
+        ? { text: "Orta Yoğunlaşma", cls: "text-accent bg-accent-soft" }
+        : { text: "Yüksek Yoğunlaşma", cls: "text-down bg-down-soft" };
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      {/* Header + Export Buttons */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-bold text-ink">Portföyüm</h1>
           <p className="text-xs text-ink-muted">
-            Pozisyonlarınız güncel piyasa geri alış fiyatlarıyla anlık değerlenir.
+            Anlık geri alış değerlemesi, HHI çeşitlilik puanı ve raporlama.
           </p>
+        </div>
+        <div className="flex items-center gap-2 print:hidden">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={enrichedItems.length === 0}
+            className="fw-btn-ghost py-1.5 text-xs"
+          >
+            <Download className="h-3.5 w-3.5 text-accent" />
+            <span>CSV (Excel) İndir</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="fw-btn-ghost py-1.5 text-xs"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            <span>PDF / Yazdır</span>
+          </button>
         </div>
       </div>
 
@@ -302,16 +410,6 @@ export default function PortfolioPage() {
 
         <div className="fw-card p-4">
           <p className="font-mono text-[10px] uppercase tracking-wider text-ink-faint">
-            Toplam Maliyet
-          </p>
-          <p className="mt-1.5 font-mono text-2xl font-bold text-ink tabular-nums">
-            {formatPrice(summary.totalCost, currency)}
-          </p>
-          <p className="mt-1 text-[11px] text-ink-faint">Ağırlıklı ortalama alış</p>
-        </div>
-
-        <div className="fw-card p-4">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-faint">
             Net Kâr / Zarar
           </p>
           <p
@@ -322,12 +420,36 @@ export default function PortfolioPage() {
             {summary.totalPnl >= 0 ? "+" : ""}
             {formatPrice(summary.totalPnl, currency)}
           </p>
-          <p
-            className={`mt-1 font-mono text-xs font-semibold ${
-              summary.totalPnl >= 0 ? "text-up" : "text-down"
-            }`}
-          >
-            {formatPercent(summary.totalPnlPct)}
+          <p className="mt-1 font-mono text-[11px] text-ink-muted">
+            Nominal:{" "}
+            <strong className={summary.totalPnl >= 0 ? "text-up" : "text-down"}>
+              {formatPercent(summary.totalPnlPct)}
+            </strong>{" "}
+            · Reel (TÜFE):{" "}
+            <strong className={summary.realReturnPct >= 0 ? "text-up" : "text-down"}>
+              {formatPercent(summary.realReturnPct)}
+            </strong>
+          </p>
+        </div>
+
+        <div className="fw-card p-4">
+          <div className="flex items-center justify-between">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-ink-faint">
+              Çeşitlilik Skoru (HHI)
+            </p>
+            <ShieldCheck className="h-4 w-4 text-accent" />
+          </div>
+          <div className="mt-1.5 flex items-baseline gap-2">
+            <span className="font-mono text-2xl font-bold text-ink tabular-nums">
+              {summary.diversityScore}
+              <span className="text-xs font-normal text-ink-faint">/100</span>
+            </span>
+            <span className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${riskLabel.cls}`}>
+              {riskLabel.text}
+            </span>
+          </div>
+          <p className="mt-1 text-[11px] text-ink-faint">
+            En yüksek ağırlık: {CATEGORY_LABELS[summary.dominantCat]} (%{summary.dominantWeightPct})
           </p>
         </div>
 
@@ -369,7 +491,7 @@ export default function PortfolioPage() {
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         {/* Left: Add Position + Goals */}
-        <div className="space-y-4 xl:col-span-4">
+        <div className="space-y-4 xl:col-span-4 print:hidden">
           <form onSubmit={handleAddPosition} className="fw-card p-4">
             <div className="flex items-center gap-2 border-b border-line pb-2.5">
               <PlusCircle className="h-4 w-4 text-accent" />
@@ -438,9 +560,7 @@ export default function PortfolioPage() {
 
               <div>
                 <div className="mb-1 flex items-center justify-between">
-                  <label className="text-xs text-ink-muted">
-                    Birim Maliyet ({costCurrency})
-                  </label>
+                  <label className="text-xs text-ink-muted">Birim Maliyet ({costCurrency})</label>
                   <button
                     type="button"
                     onClick={() => {
@@ -574,7 +694,7 @@ export default function PortfolioPage() {
         </div>
 
         {/* Right: Positions + Transactions */}
-        <div className="space-y-4 xl:col-span-8">
+        <div className="space-y-4 xl:col-span-8 print:col-span-12">
           <div className="fw-card overflow-hidden">
             <div className="border-b border-line p-4">
               <h2 className="text-sm font-bold text-ink">
@@ -590,21 +710,17 @@ export default function PortfolioPage() {
                     <th className="px-3 py-2.5 text-right">Ort. Maliyet</th>
                     <th className="px-3 py-2.5 text-right">Güncel Değer</th>
                     <th className="px-3 py-2.5 text-right">Kâr / Zarar</th>
-                    <th className="py-2.5 pr-4 text-right">İşlem</th>
+                    <th className="py-2.5 pr-4 text-right print:hidden">İşlem</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {loading ? (
                     <tr>
-                      <td colSpan={6} className="py-10 text-center text-ink-faint">
-                        Yükleniyor...
-                      </td>
+                      <td colSpan={6} className="py-10 text-center text-ink-faint">Yükleniyor...</td>
                     </tr>
                   ) : enrichedItems.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-10 text-center text-ink-muted">
-                        Henüz pozisyon eklemediniz.
-                      </td>
+                      <td colSpan={6} className="py-10 text-center text-ink-muted">Henüz pozisyon eklemediniz.</td>
                     </tr>
                   ) : (
                     enrichedItems.map((row) => {
@@ -636,7 +752,7 @@ export default function PortfolioPage() {
                               <p className="text-[10px]">{formatPercent(row.pnlPct)}</p>
                             </div>
                           </td>
-                          <td className="py-3 pr-4 text-right">
+                          <td className="py-3 pr-4 text-right print:hidden">
                             <div className="inline-flex items-center gap-1">
                               <Link
                                 href={`/grafik?symbol=${encodeURIComponent(row.symbol)}`}

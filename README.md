@@ -1,24 +1,27 @@
-# FinWick — Kıymetli Madenler, Kripto, Borsa & Teknik Grafik Terminali
+# Atlas — Kıymetli Madenler, Kripto, Borsa & Teknik Analiz Platformu
 
-**FinWick**, kıymetli madenler (gram/çeyrek/yarım/tam/ons altın, gümüş, platin), kripto paralar, BIST ve ABD hisseleri için geliştirilmiş tam teşekküllü (full-stack) bir finansal takip, teknik analiz ve portföy yönetim platformudur.
+**Atlas**, kıymetli madenler (gram/çeyrek/yarım/tam/ons altın, gümüş, platin), kripto paralar, BIST ve ABD hisseleri için geliştirilmiş çok yıllık tarihsel veriye sahip tam teşekküllü (full-stack) finansal analiz ve portföy yönetim uygulamasıdır.
 
-## Öne Çıkan Özellikler
+> Marka adını tek yerden değiştirmek için `src/lib/brand.ts` dosyasını düzenleyebilirsiniz.
 
-- **Çoklu Piyasa Takibi (`/`)**: Kıymetli madenler, kripto, BIST ve ABD hisseleri için alış/satış makası, 24s değişim, mini trend grafikleri (sparkline), canlı akan fiyat bandı, TRY/USD görünüm geçişi ve çift yönlü hızlı varlık çevirici.
-- **Grafik Stüdyosu & Çizim Araçları (`/grafik`)**: TradingView `lightweight-charts` tabanlı mum/alan/çizgi grafikleri, çoklu zaman dilimleri (`15dk`, `1S`, `4S`, `1G`, `1H`), teknik indikatörler (`EMA 20`, `EMA 50`, `Bollinger Bantları`, `Hacim`, `RSI 14`) ve etkileşimli çizim araçları (**Trend Çizgisi**, **Yatay Destek/Direnç**, **Işın**, **Bölge Kutusu**, **Fibonacci Geri Çekilme**, **Metin Notu**, **Ölçüm Cetveli**). Çizimler giriş yapan kullanıcılar için SQLite veritabanına kaydedilir.
-- **Portföy & Birikim Hedefleri (`/portfoy`)**: Çoklu varlık portföy yönetimi, ağırlıklı ortalama maliyet, anlık kâr/zarar, kategori dağılımı, birikim hedefleri ve alım/satım işlem günlüğü.
-- **Günlük Makro Veriler & Haberler (`/makro`)**: TCMB/Fed faizleri, enflasyon, DXY, Brent petrol, yaklaşan ekonomik takvim ve kategori/duygu filtreli hibrit finans haber akışı.
-- **Canlı Fiyat Alarmları (`/alarmlar`)**: Hedef fiyat üstü/altı alarm oluşturma, canlı fiyat akışında otomatik tetikleme, uygulama içi bildirim, Web Audio sesli uyarı, tarayıcı masaüstü bildirimi ve sunum/test için anlık simülasyon.
-- **Kullanıcı Giriş Sistemi (`/giris`, `/kayit`)**: `scrypt` tuzlu şifre özetleme, sunucu taraflı HTTP-only oturum çerezleri ve tek tıkla denenebilir demo hesabı (`demo@finwick.app` / `demo1234`).
+## Özellikler
 
-## Teknoloji Yığını
+- **Piyasa Özeti (`/`):** Sol sabit çalışma alanı sidebar'ı, canlı izleme listesi, Gece/Gündüz tema geçişi, hızlı sembol arama, etkileşimli canlı grafik paneli, günün en çok yükselen/düşenleri, sıralanabilir piyasa tablosu ve hızlı varlık çevirici.
+- **Grafik Stüdyosu (`/grafik`):**
+  - **2010–2026 (10+ Yıl) derin tarihsel mum verileri**, `15dk`, `1S`, `4S`, `1G`, `1H`, `1A` zaman dilimleri ve `3A`, `1Y`, `3Y`, `5Y`, `10Y`, `TÜMÜ` geçmiş pencereleri.
+  - **2'li Bölünmüş Ekran (Split View)** ve **% Kıyaslama (Compare Mode)**.
+  - Teknik indikatörler: **EMA 20**, **SMA 200**, **Bollinger Bantları**, **Hacim**, **RSI (14)**, **MACD (12, 26, 9)** ve pivot kümeleme tabanlı **Algoritmik Otomatik Destek / Direnç (`Oto S/R`)**.
+  - Çizim araçları: Trend çizgisi, Yatay destek/direnç, Işın, Bölge kutusu, Fibonacci geri çekilme, Metin notu, Cetvel (SQLite'ta kullanıcıya özel kalıcı kayıt).
+- **Simülasyon & Hesaplama Araçları (`/araclar`):**
+  - Çok yıllık verilerle **Düzenli Birikim (DCA) & "Alsaydım Ne Olurdu?"** simülatörü (ROI, CAGR, Max Drawdown, çoklu eğri grafiği).
+  - **Kuyumcu Makas, İşçilik & Başa Baş (Break-Even)** analizörü.
+  - **Pozisyon Boyutu & Risk / Ödül (R:R)** hesaplayıcı.
+- **Portföy & Raporlama (`/portfoy`):** Çoklu varlık portföyü, **HHI Çeşitlilik & Risk Skoru (0–100)**, TÜFE enflasyon referanslı reel getiri, birikim hedefleri, işlem geçmişi, **CSV (Excel) indirme** ve yazdırılabilir **PDF rapor**.
+- **Makro Ekonomi & Haberler (`/makro`):** TCMB/Fed faizleri, enflasyon, DXY, Brent, ekonomik takvim ve hibrit RSS haber akışı.
+- **Canlı Fiyat Alarmları (`/alarmlar`):** Hedef üstü/altı alarm kurma, canlı otomatik tetikleme, sesli/masaüstü uyarı ve sunum testi için tek tık simülasyon.
+- **Sistem Durumu & Güvenlik (`/ayarlar`, `/giris`, `/kayit`):** `scrypt` tuzlu şifre güvenliği, şifre değiştirme, SQLite aktif oturum yönetimi ve canlı veri/veritabanı teşhis paneli.
 
-- **Frontend & Backend:** Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS
-- **Grafik Motoru:** TradingView `lightweight-charts` + senkronize etkileşimli SVG çizim katmanı
-- **Veritabanı & ORM:** SQLite + Prisma ORM
-- **Veri Akışı:** Hibrit mimari (Binance & Yahoo Finance canlı API + RSS haberler; erişim/limit hatasında otomatik gerçekçi simülasyon yedeği)
-
-## Yerel Kurulum ve Çalıştırma
+## Yerel Kurulum
 
 ```bash
 npm install
@@ -28,6 +31,6 @@ npm run dev
 
 Tarayıcıda `http://localhost:3000` adresini açın.
 
-### Demo Hesabı
-- **E-posta:** `demo@finwick.app`
+### Hazır Demo Hesabı
+- **E-posta:** `demo@atlas.app`
 - **Şifre:** `demo1234`
