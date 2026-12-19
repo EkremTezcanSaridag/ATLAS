@@ -1,15 +1,35 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Calendar, ExternalLink, Newspaper, RefreshCw, Search } from "lucide-react";
+import {
+  ArrowLeft,
+  Calendar,
+  CandlestickChart,
+  ExternalLink,
+  Newspaper,
+  RefreshCw,
+  Search,
+  Sparkles,
+} from "lucide-react";
 import type {
   MacroOverviewResponse,
   NewsCategory,
+  NewsItem,
   NewsSentiment,
 } from "@/lib/macro-news";
 import { formatRelativeTimeTR } from "@/lib/format";
 import { apiFetch } from "@/lib/client-api";
+
+interface NewsBriefData {
+  detailedSummary: string;
+  keyTakeaways: string[];
+  marketImpact: string;
+  affectedSymbols: Array<{ symbol: string; label: string }>;
+  poweredBy: "GROQ_AI" | "ATLAS_ENGINE";
+  model?: string;
+}
 
 const NEWS_TABS: Array<{ id: "ALL" | NewsCategory; label: string }> = [
   { id: "ALL", label: "Tümü" },
@@ -36,7 +56,10 @@ function MacroNewsContent() {
   const [newsTab, setNewsTab] = useState<"ALL" | NewsCategory>("ALL");
   const [newsQuery, setNewsQuery] = useState("");
 
-  const fetchMacro = async () => {
+  const [brief, setBrief] = useState<NewsBriefData | null>(null);
+  const [briefLoading, setBriefLoading] = useState(false);
+
+  const fetchMacro = useCallback(async () => {
     setLoading(true);
     try {
       const res = await apiFetch("/api/macro", { cache: "no-store" });
@@ -47,11 +70,11 @@ function MacroNewsContent() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void fetchMacro();
-  }, []);
+  }, [fetchMacro]);
 
   const filteredIndicators = useMemo(() => {
     if (!data) return [];
@@ -73,27 +96,77 @@ function MacroNewsContent() {
     });
   }, [data, newsTab, newsQuery]);
 
-  const selectedArticle = useMemo(() => {
+  const selectedArticle: NewsItem | null = useMemo(() => {
     if (!selectedNewsId || !data) return null;
     return data.news.find((n) => n.id === selectedNewsId) ?? null;
   }, [selectedNewsId, data]);
+
+  const loadAiBrief = useCallback(async (article: NewsItem, force = false) => {
+    setBriefLoading(true);
+    try {
+      const res = await apiFetch("/api/news-brief", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: article.title,
+          summary: article.summary,
+          source: article.source,
+          url: article.url,
+          category: article.category,
+          sentiment: article.sentiment,
+          force,
+        }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as NewsBriefData;
+        setBrief(json);
+      }
+    } catch {
+      setBrief(null);
+    } finally {
+      setBriefLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!selectedArticle) {
+      setBrief(null);
+      return;
+    }
+    setBrief(null);
+    void loadAiBrief(selectedArticle, false);
+  }, [selectedArticle, loadAiBrief]);
 
   return (
     <div className="space-y-4">
       {selectedArticle ? (
         <div className="mx-auto max-w-3xl space-y-4">
-          <button
-            type="button"
-            onClick={() => router.push("/makro")}
-            className="fw-btn-ghost py-1.5 text-xs"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Tüm Makro & Haberlere Dön</span>
-          </button>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => router.push("/makro")}
+              className="fw-btn-ghost py-1.5 text-xs"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Tüm Makro & Haberlere Dön</span>
+            </button>
 
-          <article className="fw-card p-6">
+            <button
+              type="button"
+              disabled={briefLoading}
+              onClick={() => void loadAiBrief(selectedArticle, true)}
+              className="fw-btn-ghost py-1.5 text-xs"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${briefLoading ? "animate-spin text-accent" : ""}`}
+              />
+              <span>AI Analizi Yenile</span>
+            </button>
+          </div>
+
+          <article className="fw-card space-y-5 p-6">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 font-mono">
+              <div className="flex flex-wrap items-center gap-2 font-mono">
                 <span className="rounded bg-subtle px-2 py-0.5 font-bold text-ink">
                   {selectedArticle.category}
                 </span>
@@ -104,27 +177,109 @@ function MacroNewsContent() {
                 >
                   {(SENTIMENT_STYLE[selectedArticle.sentiment] ?? SENTIMENT_STYLE.NOTR).label}
                 </span>
+                {brief ? (
+                  <span className="inline-flex items-center gap-1 rounded bg-accent-soft px-2 py-0.5 text-[10px] font-bold text-accent">
+                    <Sparkles className="h-3 w-3" />
+                    {brief.poweredBy === "GROQ_AI" ? "Groq AI Detaylı Analiz" : "Atlas Analiz"}
+                  </span>
+                ) : null}
               </div>
               <span className="text-ink-faint">
                 {selectedArticle.source} · {formatRelativeTimeTR(selectedArticle.publishedAt)}
               </span>
             </div>
 
-            <h1 className="mt-4 text-xl font-bold leading-snug text-ink">
+            <h1 className="text-xl font-bold leading-snug text-ink sm:text-2xl">
               {selectedArticle.title}
             </h1>
 
-            <div className="mt-4 rounded-lg border border-line bg-subtle p-4">
-              <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-accent">
-                HABER ÖZETİ
-              </p>
-              <p className="mt-2 text-sm leading-relaxed text-ink">
-                {selectedArticle.summary}
-              </p>
-            </div>
+            {briefLoading && !brief ? (
+              <div className="space-y-3 rounded-lg border border-line bg-subtle p-5">
+                <div className="flex items-center gap-2 font-mono text-xs font-semibold text-accent">
+                  <Sparkles className="h-4 w-4 animate-pulse" />
+                  <span>Atlas AI haberi okuyor ve detaylı piyasa özeti hazırlıyor...</span>
+                </div>
+                <div className="space-y-2 pt-1">
+                  <div className="h-3 w-full animate-pulse rounded bg-elevated" />
+                  <div className="h-3 w-11/12 animate-pulse rounded bg-elevated" />
+                  <div className="h-3 w-4/5 animate-pulse rounded bg-elevated" />
+                </div>
+              </div>
+            ) : brief ? (
+              <>
+                <div className="rounded-lg border border-line bg-subtle p-4 sm:p-5">
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-accent">
+                    DETAYLI HABER ÖZETİ & ARKA PLAN
+                  </p>
+                  <div className="mt-2.5 space-y-3 text-sm leading-relaxed text-ink">
+                    {brief.detailedSummary
+                      .split(/\n+/)
+                      .filter(Boolean)
+                      .map((para, i) => (
+                        <p key={i}>{para}</p>
+                      ))}
+                  </div>
+                </div>
 
-            {selectedArticle.url && selectedArticle.url !== "#" ? (
-              <div className="mt-5 flex justify-end">
+                <div className="rounded-lg border border-line bg-subtle/60 p-4 sm:p-5">
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+                    ÖNE ÇIKAN NOKTALAR
+                  </p>
+                  <ul className="mt-2.5 space-y-2 text-xs leading-relaxed text-ink sm:text-sm">
+                    {brief.keyTakeaways.map((point, idx) => (
+                      <li key={idx} className="flex items-start gap-2.5">
+                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+                        <span>{point}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="rounded-lg border border-accent/35 bg-accent-soft/40 p-4">
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-accent">
+                    PİYASALARA OLASI ETKİSİ
+                  </p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-ink sm:text-sm">
+                    {brief.marketImpact}
+                  </p>
+                </div>
+
+                {brief.affectedSymbols.length > 0 ? (
+                  <div>
+                    <p className="mb-2 font-mono text-[10px] font-bold uppercase tracking-wider text-ink-faint">
+                      İLGİLİ VARLIKLAR (GRAFİKTE İNCELE)
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {brief.affectedSymbols.map((item) => (
+                        <Link
+                          key={item.symbol}
+                          href={`/grafik?symbol=${encodeURIComponent(item.symbol)}`}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-line-strong bg-subtle px-3 py-1.5 font-mono text-xs font-semibold text-ink transition hover:border-accent hover:text-accent"
+                        >
+                          <CandlestickChart className="h-3.5 w-3.5 text-accent" />
+                          <span>{item.label}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </>
+            ) : (
+              <div className="rounded-lg border border-line bg-subtle p-4">
+                <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-accent">
+                  HABER ÖZETİ
+                </p>
+                <p className="mt-2 text-sm leading-relaxed text-ink">
+                  {selectedArticle.summary}
+                </p>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+              <span className="text-[11px] text-ink-faint">
+                AI özeti bilgilendirme amaçlıdır; yatırım tavsiyesi değildir.
+              </span>
+              {selectedArticle.url && selectedArticle.url !== "#" ? (
                 <a
                   href={selectedArticle.url}
                   target="_blank"
@@ -134,8 +289,8 @@ function MacroNewsContent() {
                   <span>Orijinal Kaynağa Git</span>
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
-              </div>
-            ) : null}
+              ) : null}
+            </div>
           </article>
         </div>
       ) : (
@@ -146,7 +301,7 @@ function MacroNewsContent() {
               <div>
                 <h1 className="text-lg font-bold text-ink">Makro Ekonomi & Haber Akışı</h1>
                 <p className="text-xs text-ink-muted">
-                  Merkez bankası faizleri, enflasyon, emtia göstergeleri ve ekonomik takvim.
+                  Merkez bankası faizleri, enflasyon, emtia göstergeleri ve AI destekli haber analizi.
                 </p>
               </div>
               <button
@@ -312,17 +467,29 @@ function MacroNewsContent() {
                         <p className="mt-1 text-xs leading-relaxed text-ink-muted">
                           {item.summary}
                         </p>
-                        {item.url && item.url !== "#" ? (
-                          <a
-                            href={item.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-accent hover:text-accent-hover"
+                        <div className="mt-2 flex items-center gap-4">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              router.push(`/makro?haber=${encodeURIComponent(item.id)}`)
+                            }
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:text-accent-hover"
                           >
-                            <span>Kaynağa Git</span>
-                            <ExternalLink className="h-3 w-3" />
-                          </a>
-                        ) : null}
+                            <Sparkles className="h-3 w-3" />
+                            <span>AI Detaylı Analiz</span>
+                          </button>
+                          {item.url && item.url !== "#" ? (
+                            <a
+                              href={item.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink"
+                            >
+                              <span>Kaynak</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          ) : null}
+                        </div>
                       </article>
                     );
                   })

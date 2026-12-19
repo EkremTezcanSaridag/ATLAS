@@ -98,14 +98,18 @@ function parseRssXml(xml: string, sourceName: string): NewsItem[] {
     const titleMatch = block.match(/<title>([\s\S]*?)<\/title>/i);
     const linkMatch = block.match(/<link>([\s\S]*?)<\/link>/i);
     const descMatch = block.match(/<description>([\s\S]*?)<\/description>/i);
+    const contentMatch = block.match(/<content:encoded>([\s\S]*?)<\/content:encoded>/i);
     const dateMatch = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i);
 
     const title = titleMatch ? stripCdataAndTags(titleMatch[1]) : "";
     if (!title || title.length < 12) continue;
 
-    const summary = descMatch
-      ? stripCdataAndTags(descMatch[1]).slice(0, 220)
-      : "Güncel finans ve piyasa gelişmeleri.";
+    const rawDesc = descMatch ? stripCdataAndTags(descMatch[1]) : "";
+    const rawContent = contentMatch ? stripCdataAndTags(contentMatch[1]) : "";
+    const bestText = rawDesc.length >= 30 ? rawDesc : rawContent.length >= 30 ? rawContent : "";
+    const summary = bestText
+      ? bestText.slice(0, 260)
+      : `${sourceName} son dakika haberi — detaylı AI özeti ve piyasa etkisi için habere tıklayın.`;
     const url = linkMatch ? stripCdataAndTags(linkMatch[1]) : "#";
     const parsedDate = dateMatch ? new Date(stripCdataAndTags(dateMatch[1])) : new Date();
     const publishedAt = Number.isNaN(parsedDate.getTime())

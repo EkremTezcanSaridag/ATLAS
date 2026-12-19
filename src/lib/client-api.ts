@@ -450,6 +450,28 @@ async function handleStaticApi(input: string, init?: RequestInit): Promise<Respo
     return makeJsonResponse(buildStaticMacro(snapshot));
   }
 
+  if (path === "/api/news-brief" && method === "POST") {
+    const title = String(body.title ?? "Piyasa Haberi");
+    const summary = String(body.summary ?? "");
+    const category = String(body.category ?? "MAKRO");
+    return makeJsonResponse({
+      detailedSummary: `${summary || title}\n\nKüresel ve yurt içi piyasalarda bu başlık; likidite, faiz beklentileri ve güvenli liman dengesi üzerinden fiyatlanmaktadır.`,
+      keyTakeaways: [
+        `Gelişme doğrudan ${category} kategorisindeki fiyatlamaları ilgilendiriyor.`,
+        "Kısa vadeli oynaklıkta hacim teyidi ve destek-direnç bölgeleri takip edilmeli.",
+        "Çoklu varlık çeşitlendirmesi haber kaynaklı ani dalgalanma riskini dengeler.",
+      ],
+      marketImpact:
+        "Etkiler ilk olarak ilgili endeks, döviz kuru ve yüksek likiditeli majör varlıklarda gözlemlenir.",
+      affectedSymbols: [
+        { symbol: "GRAMALTIN", label: "Gram Altın" },
+        { symbol: "XU100.IS", label: "BIST 100" },
+        { symbol: "BTCUSDT", label: "Bitcoin" },
+      ],
+      poweredBy: "ATLAS_ENGINE",
+    });
+  }
+
   const db = readDb();
 
   if (path === "/api/system/status") {
