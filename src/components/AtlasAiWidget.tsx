@@ -24,7 +24,13 @@ const QUICK_PROMPTS = [
   "100.000 TL sepet öner",
 ];
 
-function AtlasMascot({ size = 34 }: { size?: number }) {
+function AtlasMascot({
+  size = 36,
+  mood = "idle",
+}: {
+  size?: number;
+  mood?: "idle" | "thinking" | "happy";
+}) {
   return (
     <svg
       width={size}
@@ -32,26 +38,77 @@ function AtlasMascot({ size = 34 }: { size?: number }) {
       viewBox="0 0 64 64"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className="shrink-0"
+      className={`shrink-0 transition-transform duration-300 ${
+        mood === "thinking"
+          ? "animate-pulse scale-105"
+          : mood === "happy"
+            ? "-translate-y-0.5 scale-105"
+            : "group-hover:rotate-6 group-hover:scale-105"
+      }`}
       aria-hidden="true"
     >
-      {/* Mascot antenna */}
-      <line x1="32" y1="4" x2="32" y2="11" stroke="#f06820" strokeWidth="3" strokeLinecap="round" />
-      <circle cx="32" cy="4" r="3" fill="#ff8a42" />
-      {/* Coin-shaped mascot head */}
-      <circle cx="32" cy="35" r="24" fill="#181c22" stroke="#f06820" strokeWidth="3" />
-      {/* Cheek / ear accents */}
-      <circle cx="9" cy="35" r="3.5" fill="#f06820" />
-      <circle cx="55" cy="35" r="3.5" fill="#f06820" />
-      {/* Visor / face screen */}
-      <rect x="16" y="23" width="32" height="19" rx="9.5" fill="#0e1013" stroke="#343b47" strokeWidth="1.5" />
-      {/* Expressive eyes */}
-      <circle cx="25" cy="32.5" r="3.2" fill="#16c784" />
-      <circle cx="39" cy="32.5" r="3.2" fill="#16c784" />
-      <circle cx="26" cy="31.5" r="1" fill="#ffffff" />
-      <circle cx="40" cy="31.5" r="1" fill="#ffffff" />
-      {/* Cute smile */}
-      <path d="M27 47.5C29.5 49.5 34.5 49.5 37 47.5" stroke="#f06820" strokeWidth="2.2" strokeLinecap="round" />
+      <defs>
+        <radialGradient id="mascotBody3D" cx="35%" cy="30%" r="70%">
+          <stop offset="0%" stopColor="#2c3340" />
+          <stop offset="55%" stopColor="#181c22" />
+          <stop offset="100%" stopColor="#0a0c0f" />
+        </radialGradient>
+        <linearGradient id="mascotRim3D" x1="8" y1="10" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#ffa260" />
+          <stop offset="50%" stopColor="#f06820" />
+          <stop offset="100%" stopColor="#9e3604" />
+        </linearGradient>
+        <linearGradient id="mascotVisor3D" x1="16" y1="22" x2="48" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0a0d12" />
+          <stop offset="100%" stopColor="#151b24" />
+        </linearGradient>
+      </defs>
+      {/* Shadow */}
+      <ellipse cx="32" cy="60" rx="16" ry="2.5" fill="rgba(0,0,0,0.45)" />
+      {/* Antenna */}
+      <line x1="32" y1="5" x2="32" y2="12" stroke="url(#mascotRim3D)" strokeWidth="3" strokeLinecap="round" />
+      <circle
+        cx="32"
+        cy="4.5"
+        r={mood === "thinking" ? "4" : "3"}
+        fill={mood === "thinking" ? "#16c784" : "#ff8a42"}
+      />
+      {/* 3D Coin-shaped Head */}
+      <circle cx="32" cy="35" r="23.5" fill="url(#mascotBody3D)" stroke="url(#mascotRim3D)" strokeWidth="3" />
+      {/* Glossy 3D top highlight */}
+      <path d="M18 20C22 15 42 15 46 20" stroke="rgba(255,255,255,0.22)" strokeWidth="2" strokeLinecap="round" />
+      {/* Ear / headphone accents */}
+      <rect x="5" y="29" width="5" height="12" rx="2.5" fill="url(#mascotRim3D)" />
+      <rect x="54" y="29" width="5" height="12" rx="2.5" fill="url(#mascotRim3D)" />
+      {/* 3D Visor */}
+      <rect x="15.5" y="22.5" width="33" height="19.5" rx="9.5" fill="url(#mascotVisor3D)" stroke="#343b47" strokeWidth="1.5" />
+      {/* Eyes by mood */}
+      {mood === "thinking" ? (
+        <>
+          <circle cx="24" cy="32" r="2.4" fill="#f06820" />
+          <circle cx="32" cy="32" r="2.4" fill="#ff8a42" />
+          <circle cx="40" cy="32" r="2.4" fill="#16c784" />
+        </>
+      ) : mood === "happy" ? (
+        <>
+          <path d="M21.5 33C23 30 26.5 30 28 33" stroke="#16c784" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M36 33C37.5 30 41 30 42.5 33" stroke="#16c784" strokeWidth="2.6" strokeLinecap="round" />
+        </>
+      ) : (
+        <>
+          <circle cx="24.5" cy="32.2" r="3.4" fill="#16c784" />
+          <circle cx="39.5" cy="32.2" r="3.4" fill="#16c784" />
+          <circle cx="25.7" cy="31" r="1.2" fill="#ffffff" />
+          <circle cx="40.7" cy="31" r="1.2" fill="#ffffff" />
+        </>
+      )}
+      {/* Mouth */}
+      <path
+        d={mood === "thinking" ? "M28 48H36" : "M26.5 47C29.5 50 34.5 50 37.5 47"}
+        stroke="#f06820"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
@@ -352,7 +409,7 @@ export function AtlasAiWidget() {
         <div className="flex h-[480px] w-[345px] flex-col overflow-hidden rounded-xl border border-line-strong bg-panel shadow-2xl sm:w-[380px]">
           <div className="flex items-center justify-between border-b border-line bg-subtle px-3.5 py-2.5">
             <div className="flex items-center gap-2.5">
-              <AtlasMascot size={32} />
+              <AtlasMascot size={36} mood={loading ? "thinking" : messages.length > 1 ? "happy" : "idle"} />
               <div>
                 <p className="text-xs font-bold text-ink">Atlas AI Maskot</p>
                 <p className="font-mono text-[9px] text-up">
@@ -474,7 +531,7 @@ export function AtlasAiWidget() {
           onClick={() => setOpen(true)}
           className="group flex items-center gap-2.5 rounded-full border border-accent/60 bg-panel py-1.5 pl-2 pr-4 text-xs font-bold text-ink shadow-xl transition hover:scale-105 hover:border-accent"
         >
-          <AtlasMascot size={32} />
+          <AtlasMascot size={38} mood={loading ? "thinking" : "idle"} />
           <div className="text-left leading-tight">
             <span className="block text-[11px] font-bold text-ink">Atlas AI</span>
             <span className="block font-mono text-[9px] text-accent">Sor & Analiz Et</span>

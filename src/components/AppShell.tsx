@@ -23,6 +23,7 @@ import {
 import { useApp } from "@/components/AppProvider";
 import { AtlasAiWidget } from "@/components/AtlasAiWidget";
 import { AtlasCoinMark } from "@/components/AtlasLogo";
+import { LiveNewsToast } from "@/components/LiveNewsToast";
 import { RouteTransitionLoader } from "@/components/RouteTransitionLoader";
 import { BRAND } from "@/lib/brand";
 import { formatNumber, formatPercent, formatPrice } from "@/lib/format";
@@ -542,6 +543,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </footer>
       </div>
 
+      <LiveNewsToast />
       <AtlasAiWidget />
 
       {cmdOpen ? (
