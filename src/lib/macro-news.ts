@@ -450,14 +450,30 @@ export async function getMacroOverview(): Promise<MacroOverviewResponse> {
     const feeds = await Promise.all([
       fetchRssFeed("https://www.bloomberght.com/rss", "BloombergHT"),
       fetchRssFeed("https://tr.investing.com/rss/news.rss", "Investing TR"),
+      fetchRssFeed("https://www.dunya.com/rss", "Dünya"),
+      fetchRssFeed("https://www.ekonomim.com/rss", "Ekonomim"),
+      fetchRssFeed("https://www.aa.com.tr/tr/rss/default?cat=ekonomi", "AA Ekonomi"),
       fetchRssFeed("https://www.coindesk.com/arc/outboundfeeds/rss/", "CoinDesk"),
+      fetchRssFeed("https://cointelegraph.com/rss", "Cointelegraph"),
+      fetchRssFeed("https://tr.investing.com/rss/news_14.rss", "Investing Emtia"),
+      fetchRssFeed(
+        "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664",
+        "CNBC Finance"
+      ),
     ]);
-    const liveItems = feeds.flat();
+    const seenTitles = new Set<string>();
+    const liveItems: NewsItem[] = [];
+    for (const item of feeds.flat()) {
+      const key = item.title.toLowerCase().slice(0, 48);
+      if (seenTitles.has(key)) continue;
+      seenTitles.add(key);
+      liveItems.push(item);
+    }
     rssLiveCount = liveItems.length;
     const fallback = getCuratedFallbackNews();
 
     const combined =
-      liveItems.length >= 8 ? liveItems.slice(0, 16) : [...liveItems, ...fallback].slice(0, 14);
+      liveItems.length >= 10 ? liveItems.slice(0, 30) : [...liveItems, ...fallback].slice(0, 22);
     combined.sort(
       (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
     );
@@ -620,7 +636,7 @@ export async function getMacroOverview(): Promise<MacroOverviewResponse> {
         ? `Gram altın ${gramAltin.priceTRY.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} ₺ bandında (%${gramAltin.changePct24h.toFixed(2).replace(".", ",")}); Altın/Gümüş rasyosu ${goldSilverRatio.toFixed(1).replace(".", ",")} seviyesinde.`
         : "Kıymetli madenlerde ons ve kur kaynaklı dengeli seyir sürüyor.",
       btc
-        ? `Kripto cephesinde Bitcoin $${btc.priceUSD.toLocaleString("tr-TR", { maximumFractionDigits: 0 })} seviyesinde (%${btc.changePct24h.toFixed(2).replace(".", ",")}); 30 majör parite canlı akışla takip ediliyor.`
+        ? `Kripto cephesinde Bitcoin $${btc.priceUSD.toLocaleString("tr-TR", { maximumFractionDigits: 0 })} seviyesinde (%${btc.changePct24h.toFixed(2).replace(".", ",")}); ${snapshot.quotes.filter((q) => q.category === "CRYPTO").length} kripto paritesi canlı akışla takip ediliyor.`
         : "Kripto piyasasında majör varlıklarda likidite korunuyor.",
       topGainer && topLoser
         ? `Takip edilen ${snapshot.quotes.length} varlık arasında günün lideri ${topGainer.shortCode} (+%${topGainer.changePct24h.toFixed(2).replace(".", ",")}), en çok geri çekileni ${topLoser.shortCode} (%${topLoser.changePct24h.toFixed(2).replace(".", ",")}).`

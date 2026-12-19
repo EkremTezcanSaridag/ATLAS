@@ -16,7 +16,9 @@ import {
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { FearGreedGauge } from "@/components/FearGreedGauge";
+import { CryptoGlobalPulseCard, TcmbOfficialRatesCard } from "@/components/GlobalPulseAndTcmb";
 import { Sparkline } from "@/components/Sparkline";
+import { WorldMarketSessions } from "@/components/WorldMarketSessions";
 import { ASSET_CATALOG, AssetCategory, CATEGORY_LABELS } from "@/lib/assets";
 import {
   formatCompactMoney,
@@ -45,7 +47,8 @@ const CATEGORY_SHORT: Record<AssetCategory, string> = {
   METAL: "Maden",
   CRYPTO: "Kripto",
   BIST: "BIST",
-  US_STOCK: "ABD",
+  US_STOCK: "Global",
+  ETF_FUND: "ETF/Fon",
   INDEX_FX: "Endeks/Kur",
 };
 
@@ -176,6 +179,7 @@ export function MarketsDashboard() {
       CRYPTO: 0,
       BIST: 0,
       US_STOCK: 0,
+      ETF_FUND: 0,
       INDEX_FX: 0,
     };
     if (snapshot) {
@@ -286,6 +290,7 @@ export function MarketsDashboard() {
       CRYPTO: 0,
       BIST: 0,
       US_STOCK: 0,
+      ETF_FUND: 0,
       INDEX_FX: 0,
     };
     for (const a of ASSET_CATALOG) {
@@ -349,11 +354,15 @@ export function MarketsDashboard() {
     { id: "CRYPTO", label: `${CATEGORY_LABELS.CRYPTO} (${categoryCounts.CRYPTO || catalogCategoryCounts.CRYPTO})` },
     { id: "BIST", label: `${CATEGORY_LABELS.BIST} (${categoryCounts.BIST || catalogCategoryCounts.BIST})` },
     { id: "US_STOCK", label: `${CATEGORY_LABELS.US_STOCK} (${categoryCounts.US_STOCK || catalogCategoryCounts.US_STOCK})` },
+    { id: "ETF_FUND", label: `${CATEGORY_LABELS.ETF_FUND} (${categoryCounts.ETF_FUND || catalogCategoryCounts.ETF_FUND})` },
     { id: "INDEX_FX", label: `${CATEGORY_LABELS.INDEX_FX} (${categoryCounts.INDEX_FX || catalogCategoryCounts.INDEX_FX})` },
   ];
 
   return (
     <div className="space-y-4">
+      {/* Row -1: World Market Sessions Live Strip */}
+      <WorldMarketSessions />
+
       {/* Row 0: Live Market Breadth Strip (Canlı Piyasa Genişliği) */}
       <section className="fw-card grid grid-cols-1 divide-y divide-line sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-12 lg:divide-x">
         <div className="flex flex-col justify-center gap-1.5 px-4 py-3 lg:col-span-5">
@@ -978,9 +987,11 @@ export function MarketsDashboard() {
           ) : null}
         </section>
 
-        {/* Right Column: Fear & Greed + Converter + Latest Headlines */}
+        {/* Right Column: Fear & Greed + Crypto Pulse + TCMB + Converter + Latest Headlines */}
         <aside className="space-y-4 xl:col-span-4">
           <FearGreedGauge />
+          <CryptoGlobalPulseCard />
+          <TcmbOfficialRatesCard compact />
 
           <div className="fw-card p-4">
             <div className="flex items-center justify-between border-b border-line pb-2.5">

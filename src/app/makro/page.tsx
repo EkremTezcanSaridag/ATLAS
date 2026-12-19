@@ -13,6 +13,7 @@ import {
   Search,
   Sparkles,
 } from "lucide-react";
+import { CryptoGlobalPulseCard, TcmbOfficialRatesCard } from "@/components/GlobalPulseAndTcmb";
 import type {
   MacroOverviewResponse,
   NewsCategory,
@@ -334,6 +335,16 @@ function MacroNewsContent() {
                 </ul>
               </div>
             ) : null}
+          </section>
+
+          {/* TCMB Official Exchange Rates + Crypto Global Pulse */}
+          <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+            <div className="xl:col-span-8">
+              <TcmbOfficialRatesCard />
+            </div>
+            <div className="xl:col-span-4">
+              <CryptoGlobalPulseCard />
+            </div>
           </section>
 
           {/* Indicators */}

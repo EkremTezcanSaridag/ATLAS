@@ -145,7 +145,7 @@ export function SecondaryChartPane({
           className="fw-input w-48 py-1 font-mono text-xs font-bold"
           aria-label="İkinci grafik varlığı"
         >
-          {(["METAL", "CRYPTO", "BIST", "US_STOCK", "INDEX_FX"] as const).map((cat) => (
+          {(["METAL", "CRYPTO", "BIST", "US_STOCK", "ETF_FUND", "INDEX_FX"] as const).map((cat) => (
             <optgroup key={cat} label={CATEGORY_LABELS[cat]}>
               {ASSET_CATALOG.filter((a) => a.category === cat).map((asset) => (
                 <option key={asset.symbol} value={asset.symbol}>

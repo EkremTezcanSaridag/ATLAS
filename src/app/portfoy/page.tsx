@@ -4,16 +4,20 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Briefcase,
   CandlestickChart,
   Download,
   Lock,
   PlusCircle,
   Printer,
   ShieldCheck,
+  Sparkles,
   Target,
   Trash2,
+  Wallet,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
+import { PaperTradingPanel } from "@/components/PaperTradingPanel";
 import { ASSET_CATALOG, AssetCategory, CATEGORY_LABELS } from "@/lib/assets";
 import {
   formatPercent,
@@ -60,6 +64,7 @@ const CAT_COLORS: Record<AssetCategory, string> = {
   CRYPTO: "bg-[#6366f1]",
   BIST: "bg-[#0ea5e9]",
   US_STOCK: "bg-[#16c784]",
+  ETF_FUND: "bg-[#ec4899]",
   INDEX_FX: "bg-[#eab308]",
 };
 
@@ -101,6 +106,13 @@ export default function PortfolioPage() {
   const [transactions, setTransactions] = useState<TransactionRow[]>([]);
   const [goals, setGoals] = useState<GoalRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [portMode, setPortMode] = useState<"PAPER" | "PERSONAL">("PAPER");
+  const [aiPortfolioLoading, setAiPortfolioLoading] = useState(false);
+  const [aiPortfolioReport, setAiPortfolioReport] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user) setPortMode("PERSONAL");
+  }, [user]);
 
   const [symbol, setSymbol] = useState("GRAMALTIN");
   const [quantity, setQuantity] = useState("5");
@@ -179,6 +191,7 @@ export default function PortfolioPage() {
       CRYPTO: 0,
       BIST: 0,
       US_STOCK: 0,
+      ETF_FUND: 0,
       INDEX_FX: 0,
     };
 
@@ -193,11 +206,11 @@ export default function PortfolioPage() {
     const totalPnl = totalValue - totalCost;
     const totalPnlPct = totalCost > 0 ? (totalPnl / totalCost) * 100 : 0;
 
-    // Herfindahl-Hirschman Index (HHI) diversification score across the 5 asset classes
+    // Herfindahl-Hirschman Index (HHI) diversification score across the 6 asset classes
     let hhi = 0;
     let dominantCat: AssetCategory = "METAL";
     let dominantWeight = 0;
-    const cats: AssetCategory[] = ["METAL", "CRYPTO", "BIST", "US_STOCK", "INDEX_FX"];
+    const cats: AssetCategory[] = ["METAL", "CRYPTO", "BIST", "US_STOCK", "ETF_FUND", "INDEX_FX"];
     for (const c of cats) {
       const w = totalValue > 0 ? byCategory[c] / totalValue : 0;
       hhi += w * w;
@@ -361,30 +374,119 @@ export default function PortfolioPage() {
     await loadPortfolio();
   };
 
+  const handleRunPersonalAiReview = async () => {
+    if (aiPortfolioLoading) return;
+    setAiPortfolioLoading(true);
+    const context = [
+      `Toplam Portföy: ${formatPrice(summary.totalValue, currency)}, Net K/Z: ${formatPercent(summary.totalPnlPct)}`,
+      `HHI Çeşitlilik Puanı: ${summary.diversityScore}/100, En Yüksek Ağırlık: ${CATEGORY_LABELS[summary.dominantCat]} (%${summary.dominantWeightPct})`,
+      `Pozisyonlar: ${enrichedItems.map((r) => `${r.symbol} (${formatPercent(r.pnlPct)})`).join(", ") || "Yok"}`,
+    ].join("\n");
+
+    const fallback =
+      `• Çeşitlendirme Karnesi: Portföyün ${summary.diversityScore}/100 puan alıyor; en yüksek yoğunluk ${CATEGORY_LABELS[summary.dominantCat]} (%${summary.dominantWeightPct}) tarafında.\n` +
+      `• Performans Özeti: Toplam nominal getirin ${formatPercent(summary.totalPnlPct)}, tahmini enflasyon sonrası reel getirin ${formatPercent(summary.realReturnPct)}.\n` +
+      `• Geliştirme Önerisi: Tek bir varlık sınıfı %50 üzerindeyse altın, global ETF veya farklı sektörlerden hisselerle dengeleme yapılabilir.`;
+
+    try {
+      const res = await fetch("/api/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query:
+            "Bu kişisel portföyün dağılımını, riskini ve getirisini 3 kısa maddede Türkçe yorumla. Somut çeşitlendirme önerileri sun.",
+          context,
+        }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as { text?: string };
+        if (json?.text) {
+          setAiPortfolioReport(json.text);
+          setAiPortfolioLoading(false);
+          return;
+        }
+      }
+    } catch {
+      // fallback below
+    }
+    setAiPortfolioReport(fallback);
+    setAiPortfolioLoading(false);
+  };
+
+  const modeSwitcher = (
+    <div className="fw-card flex flex-wrap items-center justify-between gap-3 p-3 print:hidden">
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => setPortMode("PAPER")}
+          className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition ${
+            portMode === "PAPER"
+              ? "bg-accent text-white"
+              : "border border-line bg-subtle text-ink-muted hover:text-ink"
+          }`}
+        >
+          <Wallet className="h-3.5 w-3.5" />
+          <span>Sanal Borsa (100.000 ₺)</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setPortMode("PERSONAL")}
+          className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition ${
+            portMode === "PERSONAL"
+              ? "bg-accent text-white"
+              : "border border-line bg-subtle text-ink-muted hover:text-ink"
+          }`}
+        >
+          <Briefcase className="h-3.5 w-3.5" />
+          <span>Kişisel Portföyüm</span>
+        </button>
+      </div>
+      <span className="font-mono text-[10px] text-ink-faint">
+        {portMode === "PAPER"
+          ? "Riskiz canlı al/sat simülatörü · Giriş gerektirmez"
+          : user
+            ? `Hesap: ${user.name}`
+            : "Kişisel kayıtlar için giriş / demo gerekli"}
+      </span>
+    </div>
+  );
+
+  if (portMode === "PAPER") {
+    return (
+      <div className="space-y-4">
+        {modeSwitcher}
+        <PaperTradingPanel />
+      </div>
+    );
+  }
+
   if (!user) {
     return (
-      <div className="mx-auto max-w-lg py-10">
-        <div className="fw-card p-7 text-center">
-          <Lock className="mx-auto h-7 w-7 text-accent" />
-          <h1 className="mt-3 text-xl font-bold text-ink">Portföy Takibi</h1>
-          <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
-            Altın, kripto, BIST ve ABD hisselerinizi tek portföyde takip etmek, risk/çeşitlilik
-            skorunu görmek ve Excel/PDF rapor almak için giriş yapın.
-          </p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
-            <button
-              type="button"
-              onClick={async () => {
-                const ok = await loginAsDemo();
-                if (ok) router.refresh();
-              }}
-              className="fw-btn-primary"
-            >
-              Demo Hesabıyla İncele
-            </button>
-            <Link href="/giris" className="fw-btn-ghost">
-              Giriş Yap
-            </Link>
+      <div className="space-y-4">
+        {modeSwitcher}
+        <div className="mx-auto max-w-lg py-6">
+          <div className="fw-card p-7 text-center">
+            <Lock className="mx-auto h-7 w-7 text-accent" />
+            <h1 className="mt-3 text-xl font-bold text-ink">Kişisel Portföy Takibi</h1>
+            <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+              Altın, kripto, BIST, ETF ve ABD hisselerinizi kalıcı portföyde takip etmek,
+              risk/çeşitlilik skorunu görmek ve Excel/PDF rapor almak için giriş yapın.
+            </p>
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  const ok = await loginAsDemo();
+                  if (ok) router.refresh();
+                }}
+                className="fw-btn-primary"
+              >
+                Demo Hesabıyla İncele
+              </button>
+              <Link href="/giris" className="fw-btn-ghost">
+                Giriş Yap
+              </Link>
+            </div>
           </div>
         </div>
       </div>
@@ -400,15 +502,26 @@ export default function PortfolioPage() {
 
   return (
     <div className="space-y-4">
+      {modeSwitcher}
+
       {/* Header + Export Buttons */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-bold text-ink">Portföyüm</h1>
+          <h1 className="text-lg font-bold text-ink">Kişisel Portföyüm</h1>
           <p className="text-xs text-ink-muted">
-            Anlık geri alış değerlemesi, HHI çeşitlilik puanı ve raporlama.
+            Anlık geri alış değerlemesi, HHI çeşitlilik puanı ve AI portföy karnesi.
           </p>
         </div>
-        <div className="flex items-center gap-2 print:hidden">
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <button
+            type="button"
+            onClick={() => void handleRunPersonalAiReview()}
+            disabled={aiPortfolioLoading}
+            className="inline-flex items-center gap-1.5 rounded-md border border-accent/60 bg-accent-soft px-3 py-1.5 text-xs font-semibold text-accent transition hover:bg-accent hover:text-white"
+          >
+            <Sparkles className={`h-3.5 w-3.5 ${aiPortfolioLoading ? "animate-spin" : ""}`} />
+            <span>Portföyümü AI İncele</span>
+          </button>
           <button
             type="button"
             onClick={handleExportCsv}
@@ -428,6 +541,23 @@ export default function PortfolioPage() {
           </button>
         </div>
       </div>
+
+      {aiPortfolioReport ? (
+        <div className="fw-card border-accent/50 p-4">
+          <div className="flex items-center justify-between border-b border-line pb-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-accent">
+              <Sparkles className="h-3.5 w-3.5" />
+              Atlas AI Portföy Röntgeni
+            </span>
+            <span className="font-mono text-[11px] font-bold text-ink">
+              Çeşitlilik: {summary.diversityScore}/100
+            </span>
+          </div>
+          <p className="mt-2 whitespace-pre-line text-xs leading-relaxed text-ink">
+            {aiPortfolioReport}
+          </p>
+        </div>
+      ) : null}
 
       {/* KPI Strip */}
       <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
@@ -495,7 +625,7 @@ export default function PortfolioPage() {
             Varlık Dağılımı
           </p>
           <div className="mt-2.5 flex h-2.5 w-full overflow-hidden rounded-full bg-subtle">
-            {(["METAL", "CRYPTO", "BIST", "US_STOCK", "INDEX_FX"] as AssetCategory[]).map((cat) => {
+            {(["METAL", "CRYPTO", "BIST", "US_STOCK", "ETF_FUND", "INDEX_FX"] as AssetCategory[]).map((cat) => {
               const pct =
                 summary.totalValue > 0 ? (summary.byCategory[cat] / summary.totalValue) * 100 : 0;
               if (pct <= 0) return null;
@@ -510,7 +640,7 @@ export default function PortfolioPage() {
             })}
           </div>
           <div className="mt-2.5 grid grid-cols-2 gap-1 font-mono text-[10px] text-ink-muted">
-            {(["METAL", "CRYPTO", "BIST", "US_STOCK", "INDEX_FX"] as AssetCategory[]).map((cat) => {
+            {(["METAL", "CRYPTO", "BIST", "US_STOCK", "ETF_FUND", "INDEX_FX"] as AssetCategory[]).map((cat) => {
               const pct =
                 summary.totalValue > 0 ? (summary.byCategory[cat] / summary.totalValue) * 100 : 0;
               return (
@@ -557,7 +687,7 @@ export default function PortfolioPage() {
                   }}
                   className="fw-input text-xs"
                 >
-                  {(["METAL", "CRYPTO", "BIST", "US_STOCK", "INDEX_FX"] as const).map((cat) => (
+                  {(["METAL", "CRYPTO", "BIST", "US_STOCK", "ETF_FUND", "INDEX_FX"] as const).map((cat) => (
                     <optgroup key={cat} label={CATEGORY_LABELS[cat]}>
                       {ASSET_CATALOG.filter((a) => a.category === cat).map((asset) => (
                         <option key={asset.symbol} value={asset.symbol}>

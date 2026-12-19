@@ -29,16 +29,19 @@ import {
   RotateCcw,
   Ruler,
   SlidersHorizontal,
+  Sparkles,
   Square,
   Star,
   Trash2,
   TrendingUp,
   Type,
   Undo2,
+  X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
+import { OrderBookPanel } from "@/components/OrderBookPanel";
 import { SecondaryChartPane } from "@/components/SecondaryChartPane";
 import { ASSET_CATALOG, CATEGORY_LABELS, getAssetBySymbol } from "@/lib/assets";
 import { formatCompactMoney, formatPercent, formatPrice } from "@/lib/format";
@@ -190,6 +193,16 @@ export function ChartStudio() {
   const [quickAlertNote, setQuickAlertNote] = useState("");
   const [savingAlert, setSavingAlert] = useState(false);
 
+  // AI Technical Chart Analysis
+  const [showAiPanel, setShowAiPanel] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiResult, setAiResult] = useState<{
+    text: string;
+    rsi: number;
+    ema20: number;
+    trend: "YUKSELIS" | "DUSUS" | "YATAY";
+  } | null>(null);
+
   const [railSearch, setRailSearch] = useState("");
 
   const mainContainerRef = useRef<HTMLDivElement | null>(null);
@@ -220,6 +233,8 @@ export function ChartStudio() {
     setLoadingCandles(true);
     setDraftStart(null);
     setMeasureBox(null);
+    setShowAiPanel(false);
+    setAiResult(null);
     savedLogicalRangeRef.current = null;
 
     apiFetch(
@@ -1082,6 +1097,90 @@ export function ChartStudio() {
     return `${startYear}–${endYear} · ${candles.length} bar`;
   }, [candles]);
 
+  const handleRunAiTechnical = async () => {
+    if (candles.length < 20 || aiLoading) return;
+    setShowAiPanel(true);
+    setAiLoading(true);
+
+    const lastCandle = candles[candles.length - 1];
+    const rsiArr = calculateRSI(candles, 14);
+    const emaArr = calculateEMA(candles, 20);
+    const smaArr = calculateSMA(candles, Math.min(200, Math.max(30, candles.length - 2)));
+    const srLevels = detectSupportResistance(candles);
+
+    const lastRsi = rsiArr[rsiArr.length - 1]?.value ?? 50;
+    const lastEma20 = emaArr[emaArr.length - 1]?.value ?? lastCandle.close;
+    const lastSma = smaArr[smaArr.length - 1]?.value ?? lastCandle.close;
+    const trend: "YUKSELIS" | "DUSUS" | "YATAY" =
+      lastCandle.close > lastEma20 * 1.005
+        ? "YUKSELIS"
+        : lastCandle.close < lastEma20 * 0.995
+          ? "DUSUS"
+          : "YATAY";
+
+    const supports = srLevels
+      .filter((s) => s.kind === "SUPPORT")
+      .slice(0, 2)
+      .map((s) => formatPrice(s.price, currency))
+      .join(", ");
+    const resistances = srLevels
+      .filter((s) => s.kind === "RESISTANCE")
+      .slice(0, 2)
+      .map((s) => formatPrice(s.price, currency))
+      .join(", ");
+
+    const context = [
+      `Varlık: ${currentQuote?.name ?? symbol} (${currentQuote?.shortCode ?? symbol}, ${currentQuote?.sector ?? ""})`,
+      `Zaman Dilimi: ${timeframe} (${historyRange}), Para Birimi: ${currency}`,
+      `Güncel Fiyat: ${formatPrice(lastCandle.close, currency)}, 24s Değişim: ${formatPercent(currentQuote?.changePct24h ?? 0)}`,
+      `RSI(14): ${lastRsi.toFixed(1)}, EMA(20): ${formatPrice(lastEma20, currency)}, Uzun Vade Ort.: ${formatPrice(lastSma, currency)}`,
+      supports ? `Otomatik Destekler: ${supports}` : "",
+      resistances ? `Otomatik Dirençler: ${resistances}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const fallbackText =
+      `• Trend Görünümü: ${currentQuote?.shortCode ?? symbol} fiyatı (${formatPrice(lastCandle.close, currency)}), EMA 20 (${formatPrice(lastEma20, currency)}) ${
+        trend === "YUKSELIS" ? "üzerinde pozitif trendde" : trend === "DUSUS" ? "altında baskı altında" : "civarında yatay dengede"
+      } seyrediyor.\n` +
+      `• Momentum (RSI 14): ${lastRsi.toFixed(1)} seviyesi ${
+        lastRsi >= 70
+          ? "aşırı alım bölgesine işaret ediyor; kısa vadeli kâr satışı izlenebilir."
+          : lastRsi <= 30
+            ? "aşırı satım bölgesinde; tepki alımı potansiyeli öne çıkıyor."
+            : "dengeli ve sağlıklı bir momentum görünümü sunuyor."
+      }\n` +
+      `• Kritik Seviyeler: ${supports ? `Destek ${supports}` : "Yakın destek EMA 20"}${
+        resistances ? ` · Direnç ${resistances}` : ""
+      }.`;
+
+    try {
+      const res = await fetch("/api/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query:
+            "Bu teknik grafik verilerini 3 kısa madde halinde Türkçe yorumla (1. Trend, 2. Momentum/RSI, 3. Kritik Destek-Direnç). Yatırım tavsiyesi verme, net ve anlaşılır yaz.",
+          context,
+        }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as { text?: string };
+        if (json?.text) {
+          setAiResult({ text: json.text, rsi: lastRsi, ema20: lastEma20, trend });
+          setAiLoading(false);
+          return;
+        }
+      }
+    } catch {
+      // Fallback below
+    }
+
+    setAiResult({ text: fallbackText, rsi: lastRsi, ema20: lastEma20, trend });
+    setAiLoading(false);
+  };
+
   return (
     <div className={isFullscreen ? "fixed inset-0 z-50 flex flex-col bg-app p-3 sm:p-4" : "space-y-3"}>
       {/* Row 1: Primary Chart Controls */}
@@ -1099,7 +1198,7 @@ export function ChartStudio() {
               className="fw-input w-52 py-1.5 font-mono text-xs font-bold"
               aria-label="Varlık seç"
             >
-              {(["METAL", "CRYPTO", "BIST", "US_STOCK", "INDEX_FX"] as const).map((cat) => (
+              {(["METAL", "CRYPTO", "BIST", "US_STOCK", "ETF_FUND", "INDEX_FX"] as const).map((cat) => (
                 <optgroup key={cat} label={CATEGORY_LABELS[cat]}>
                   {ASSET_CATALOG.filter((a) => a.category === cat).map((asset) => (
                     <option key={asset.symbol} value={asset.symbol}>
@@ -1196,6 +1295,17 @@ export function ChartStudio() {
             >
               <Layers className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">4&apos;lü</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleRunAiTechnical()}
+              disabled={aiLoading || candles.length < 20}
+              className="inline-flex items-center gap-1.5 rounded-md border border-accent/60 bg-accent-soft px-2.5 py-1.5 text-xs font-semibold text-accent transition hover:bg-accent hover:text-white disabled:opacity-50"
+              title="Açık olan grafiğin RSI, EMA ve destek/dirençlerini Atlas AI ile yorumla"
+            >
+              <Sparkles className={`h-3.5 w-3.5 ${aiLoading ? "animate-spin" : ""}`} />
+              <span>AI Yorumla</span>
             </button>
 
             <button
@@ -1401,6 +1511,59 @@ export function ChartStudio() {
           </div>
         ) : null}
       </div>
+
+      {/* Inline Atlas AI Technical Analysis Panel */}
+      {showAiPanel ? (
+        <div className="fw-card border-accent/50 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-accent">
+                <Sparkles className="h-3.5 w-3.5" />
+                Atlas AI Teknik Yorum — {currentQuote?.shortCode ?? symbol} ({timeframe})
+              </span>
+              {aiResult ? (
+                <div className="flex items-center gap-1.5 font-mono text-[10px]">
+                  <span
+                    className={`rounded px-1.5 py-0.5 font-semibold ${
+                      aiResult.trend === "YUKSELIS"
+                        ? "bg-up-soft text-up"
+                        : aiResult.trend === "DUSUS"
+                          ? "bg-down-soft text-down"
+                          : "bg-subtle text-ink-muted"
+                    }`}
+                  >
+                    Trend: {aiResult.trend === "YUKSELIS" ? "Pozitif" : aiResult.trend === "DUSUS" ? "Negatif" : "Yatay"}
+                  </span>
+                  <span className="rounded bg-subtle px-1.5 py-0.5 text-ink-muted">
+                    RSI(14): <strong className="text-ink">{aiResult.rsi.toFixed(1)}</strong>
+                  </span>
+                  <span className="rounded bg-subtle px-1.5 py-0.5 text-ink-muted">
+                    EMA 20: <strong className="text-ink">{formatPrice(aiResult.ema20, currency)}</strong>
+                  </span>
+                </div>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAiPanel(false)}
+              className="rounded p-1 text-ink-faint hover:bg-subtle hover:text-ink"
+              aria-label="Kapat"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          {aiLoading ? (
+            <div className="mt-2.5 flex items-center gap-2 font-mono text-xs text-ink-muted">
+              <Sparkles className="h-3.5 w-3.5 animate-pulse text-accent" />
+              <span>Mum verileri, RSI, EMA ve destek/direnç seviyeleri analiz ediliyor...</span>
+            </div>
+          ) : aiResult ? (
+            <p className="mt-2.5 whitespace-pre-line text-xs leading-relaxed text-ink">
+              {aiResult.text}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       {/* Inline Quick Alert */}
       {showQuickAlert ? (
@@ -1713,6 +1876,9 @@ export function ChartStudio() {
           </>
         ) : !isFullscreen ? (
           <div className="space-y-3.5 lg:col-span-3">
+            {/* Live Order Book & Recent Trades */}
+            <OrderBookPanel symbol={symbol} currency={currency} />
+
             {/* Auto S/R Readout when active */}
             {showAutoSR && detectedSR.length > 0 ? (
               <div className="fw-card p-3.5">

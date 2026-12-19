@@ -293,15 +293,37 @@ async function fetchBinanceTickers(): Promise<Map<string, RawLiveTicker>> {
         `https://api.binance.com/api/v3/ticker/24hr?symbols=${encoded}`,
         3200
       );
-      if (!res.ok) return [];
-      return (await res.json()) as Array<{
-        symbol: string;
-        lastPrice: string;
-        priceChangePercent: string;
-        highPrice: string;
-        lowPrice: string;
-        quoteVolume: string;
-      }>;
+      if (res.ok) {
+        return (await res.json()) as Array<{
+          symbol: string;
+          lastPrice: string;
+          priceChangePercent: string;
+          highPrice: string;
+          lowPrice: string;
+          quoteVolume: string;
+        }>;
+      }
+      // If one symbol in a batch is invalid/delisted, retry valid ones individually
+      const indiv = await Promise.allSettled(
+        chunk.map(async (sym) => {
+          const r = await fetchWithTimeout(
+            `https://api.binance.com/api/v3/ticker/24hr?symbol=${encodeURIComponent(sym)}`,
+            2000
+          );
+          if (!r.ok) return null;
+          return (await r.json()) as {
+            symbol: string;
+            lastPrice: string;
+            priceChangePercent: string;
+            highPrice: string;
+            lowPrice: string;
+            quoteVolume: string;
+          };
+        })
+      );
+      return indiv
+        .map((x) => (x.status === "fulfilled" ? x.value : null))
+        .filter((x): x is NonNullable<typeof x> => Boolean(x));
     })
   );
 
@@ -330,6 +352,7 @@ async function fetchLiveFxRates(): Promise<{
   gbpTry?: number;
   chfTry?: number;
   eurUsd?: number;
+  extraTRY?: Record<string, number>;
 } | null> {
   try {
     const res = await fetchWithTimeout("https://open.er-api.com/v6/latest/USD", 2800);
@@ -337,12 +360,19 @@ async function fetchLiveFxRates(): Promise<{
     const json = (await res.json()) as { rates?: Record<string, number> };
     const r = json?.rates;
     if (!r || !r.TRY || !r.EUR) return null;
+    const extraTRY: Record<string, number> = {};
+    if (r.JPY) extraTRY.JPYTRY = (r.TRY / r.JPY) * 100;
+    if (r.CAD) extraTRY.CADTRY = r.TRY / r.CAD;
+    if (r.AUD) extraTRY.AUDTRY = r.TRY / r.AUD;
+    if (r.SAR) extraTRY.SARTRY = r.TRY / r.SAR;
+    if (r.SEK) extraTRY.SEKTRY = r.TRY / r.SEK;
     return {
       usdTry: r.TRY,
       eurTry: r.TRY / r.EUR,
       gbpTry: r.GBP ? r.TRY / r.GBP : undefined,
       chfTry: r.CHF ? r.TRY / r.CHF : undefined,
       eurUsd: 1 / r.EUR,
+      extraTRY,
     };
   } catch {
     return null;
@@ -400,12 +430,19 @@ async function fetchYahooTickers(): Promise<Map<string, RawLiveTicker>> {
     (a) => a.yahooSymbol && !a.binanceSymbol && a.yahooSymbol !== "USDTRY=X"
   ).map((a) => a.yahooSymbol!);
 
-  const settled = await Promise.allSettled(
-    symbols.map(async (sym) => ({ sym, data: await fetchYahooSingle(sym) }))
-  );
-  for (const item of settled) {
-    if (item.status === "fulfilled" && item.value.data) {
-      result.set(item.value.sym, item.value.data);
+  // Controlled batching with a 3.8s total budget so /api/markets always stays fast
+  const deadline = Date.now() + 3800;
+  const BATCH_SIZE = 55;
+  for (let i = 0; i < symbols.length; i += BATCH_SIZE) {
+    if (Date.now() > deadline) break;
+    const batch = symbols.slice(i, i + BATCH_SIZE);
+    const settled = await Promise.allSettled(
+      batch.map(async (sym) => ({ sym, data: await fetchYahooSingle(sym) }))
+    );
+    for (const item of settled) {
+      if (item.status === "fulfilled" && item.value.data) {
+        result.set(item.value.sym, item.value.data);
+      }
     }
   }
   return result;
@@ -517,6 +554,10 @@ export async function getMarketSnapshot(forceRefresh = false): Promise<MarketSna
       highNative = xagLive?.high24h;
       lowNative = xagLive?.low24h;
       source = xagSource;
+    } else if (openFx?.extraTRY && openFx.extraTRY[asset.symbol]) {
+      priceNative = round4(openFx.extraTRY[asset.symbol]);
+      changePct24h = usdTryChangePct;
+      source = "LIVE";
     } else {
       const binanceHit = asset.binanceSymbol ? binanceMap.get(asset.binanceSymbol) : undefined;
       const yahooHit = asset.yahooSymbol ? yahooMap.get(asset.yahooSymbol) : undefined;
@@ -729,7 +770,7 @@ function getProfileForAsset(
     return currency === "TRY" ? HISTORICAL_PROFILES.METAL_TRY : HISTORICAL_PROFILES.METAL_USD;
   }
 
-  if (asset.category === "BIST") {
+  if (asset.category === "BIST" || (asset.category === "ETF_FUND" && asset.nativeCurrency === "TRY")) {
     if (currency === "USD") {
       return HISTORICAL_PROFILES.BIST.map(([yr, mult]) => {
         const fxAtYr = interpolateProfile(USDTRY_ANCHORS, yr);

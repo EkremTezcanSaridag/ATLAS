@@ -2,9 +2,11 @@
 
 import React, { useMemo } from "react";
 import { useApp } from "@/components/AppProvider";
+import { useExternalMarketPulse } from "@/components/GlobalPulseAndTcmb";
 
 export function FearGreedGauge() {
   const { snapshot } = useApp();
+  const { pulse } = useExternalMarketPulse();
 
   const { score, label, colorClass, needleDeg } = useMemo(() => {
     if (!snapshot || snapshot.quotes.length === 0) {
@@ -43,6 +45,8 @@ export function FearGreedGauge() {
     return { score: raw, label: lbl, colorClass: cls, needleDeg: deg };
   }, [snapshot]);
 
+  const extFg = pulse?.fearGreed;
+
   return (
     <div className="fw-card p-4">
       <div className="flex items-center justify-between border-b border-line pb-2.5">
@@ -67,16 +71,70 @@ export function FearGreedGauge() {
             strokeLinecap="round"
           />
           <g transform={`translate(100, 96) rotate(${needleDeg})`}>
-            <line x1="0" y1="0" x2="0" y2="-62" stroke="var(--text-primary)" strokeWidth="2.5" strokeLinecap="round" />
+            <line
+              x1="0"
+              y1="0"
+              x2="0"
+              y2="-62"
+              stroke="var(--text-primary)"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            />
             <circle cx="0" cy="0" r="5" fill="var(--accent)" />
           </g>
         </svg>
 
         <div className="-mt-1 text-center">
           <p className="font-mono text-2xl font-bold text-ink tabular-nums">{score}</p>
-          <p className={`text-xs font-bold ${colorClass}`}>{label}</p>
+          <p className={`text-xs font-bold ${colorClass}`}>
+            {label} <span className="font-mono text-[10px] font-normal text-ink-faint">(Atlas Endeksi)</span>
+          </p>
         </div>
       </div>
+
+      {extFg ? (
+        <div className="mt-3 border-t border-line pt-3">
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="font-semibold text-ink-muted">Küresel Kripto F&G</span>
+            <span className="font-mono font-bold text-ink tabular-nums">
+              {extFg.value}{" "}
+              <span
+                className={`ml-1 rounded px-1.5 py-0.5 text-[9.5px] ${
+                  extFg.value >= 55
+                    ? "bg-up-soft text-up"
+                    : extFg.value <= 44
+                      ? "bg-down-soft text-down"
+                      : "bg-subtle text-ink-muted"
+                }`}
+              >
+                {extFg.labelTR}
+              </span>
+            </span>
+          </div>
+          {extFg.history7d.length > 0 ? (
+            <div className="mt-2 grid grid-cols-7 items-end gap-1">
+              {extFg.history7d.map((pt, i) => (
+                <div key={i} className="flex flex-col items-center gap-0.5">
+                  <div className="flex h-8 w-full items-end rounded bg-subtle/70 p-0.5">
+                    <div
+                      className={`w-full rounded-sm ${
+                        pt.value >= 55
+                          ? "bg-up"
+                          : pt.value <= 44
+                            ? "bg-down"
+                            : "bg-[#eab308]"
+                      }`}
+                      style={{ height: `${Math.max(15, pt.value)}%` }}
+                      title={`${pt.dateLabel}: ${pt.value}`}
+                    />
+                  </div>
+                  <span className="font-mono text-[8.5px] text-ink-faint">{pt.dateLabel}</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

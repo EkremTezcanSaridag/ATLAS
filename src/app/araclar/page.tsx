@@ -424,7 +424,7 @@ export default function ToolsStudioPage() {
                       <option value="">
                         + Tüm {ASSET_CATALOG.length} varlıktan simülasyona ekle...
                       </option>
-                      {(["METAL", "CRYPTO", "BIST", "US_STOCK", "INDEX_FX"] as const).map((cat) => (
+                      {(["METAL", "CRYPTO", "BIST", "US_STOCK", "ETF_FUND", "INDEX_FX"] as const).map((cat) => (
                         <optgroup key={cat} label={CATEGORY_LABELS[cat]}>
                           {ASSET_CATALOG.filter((a) => a.category === cat).map((a) => (
                             <option key={a.symbol} value={a.symbol}>
@@ -761,7 +761,7 @@ export default function ToolsStudioPage() {
                 onChange={(e) => loadLiveIntoRR(e.target.value)}
                 className="fw-input text-xs"
               >
-                {(["METAL", "CRYPTO", "BIST", "US_STOCK", "INDEX_FX"] as const).map((cat) => (
+                {(["METAL", "CRYPTO", "BIST", "US_STOCK", "ETF_FUND", "INDEX_FX"] as const).map((cat) => (
                   <optgroup key={cat} label={CATEGORY_LABELS[cat]}>
                     {ASSET_CATALOG.filter((a) => a.category === cat).map((a) => (
                       <option key={a.symbol} value={a.symbol}>

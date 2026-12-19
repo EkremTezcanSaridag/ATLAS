@@ -10,7 +10,7 @@ import type { CandlePoint, MarketQuote } from "@/lib/market-data";
 import { apiFetch } from "@/lib/client-api";
 
 type AnalysisTab = "HEATMAP" | "CORRELATION" | "SCREENER";
-type HeatmapGroup = "BIST" | "US_STOCK" | "CRYPTO" | "METAL_FX";
+type HeatmapGroup = "BIST" | "US_STOCK" | "CRYPTO" | "ETF_FUND" | "METAL_FX";
 type ScreenerFilter = "ALL" | "OVERSOLD" | "OVERBOUGHT" | "GOLDEN" | "DEATH";
 
 const CORR_SYMBOLS = [
@@ -377,8 +377,9 @@ export default function AnalysisPage() {
               {(
                 [
                   { id: "BIST", label: "BIST Hisseleri" },
-                  { id: "US_STOCK", label: "ABD Hisseleri" },
+                  { id: "US_STOCK", label: "Global Hisseler" },
                   { id: "CRYPTO", label: "Kripto" },
+                  { id: "ETF_FUND", label: "ETF & Fonlar" },
                   { id: "METAL_FX", label: "Emtia & Endeks" },
                 ] as const
               ).map((g) => (
@@ -402,8 +403,8 @@ export default function AnalysisPage() {
               <div className="ml-1 flex items-center rounded-md border border-line bg-subtle p-0.5 font-mono text-[10px]">
                 {[
                   { n: 32, label: "İlk 32" },
-                  { n: 50, label: "İlk 50" },
-                  { n: 90, label: "Tümü" },
+                  { n: 60, label: "İlk 60" },
+                  { n: 120, label: "Tümü" },
                 ].map((opt) => (
                   <button
                     key={opt.n}
