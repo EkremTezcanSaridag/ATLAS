@@ -54,6 +54,7 @@ import {
   detectSupportResistance,
 } from "@/lib/indicators";
 import type { CandlePoint, HistoryRange, MarketQuote, Timeframe } from "@/lib/market-data";
+import { fetchBrowserBinanceCandles } from "@/lib/binance-client";
 import { apiFetch } from "@/lib/client-api";
 
 type ChartStyle = "CANDLE" | "AREA" | "LINE";
@@ -215,6 +216,8 @@ export function ChartStudio() {
   const candlesRef = useRef<CandlePoint[]>([]);
   const quoteMapRef = useRef(quoteMap);
   quoteMapRef.current = quoteMap;
+  const usdTryRef = useRef(snapshot?.fx.usdTry ?? 51.35);
+  if (snapshot?.fx.usdTry) usdTryRef.current = snapshot.fx.usdTry;
   const savedLogicalRangeRef = useRef<{ from: number; to: number } | null>(null);
   const [chartSize, setChartSize] = useState({ width: 800, height: 500 });
 
@@ -227,7 +230,7 @@ export function ChartStudio() {
 
   const currentQuote: MarketQuote | undefined = quoteMap.get(symbol);
 
-  // Fetch primary candles
+  // Fetch primary candles (prefer direct live Binance klines in browser for crypto to bypass Vercel US geo-block!)
   useEffect(() => {
     let active = true;
     setLoadingCandles(true);
@@ -237,23 +240,63 @@ export function ChartStudio() {
     setAiResult(null);
     savedLogicalRangeRef.current = null;
 
-    apiFetch(
-      `/api/candles?symbol=${encodeURIComponent(symbol)}&tf=${encodeURIComponent(timeframe)}&range=${encodeURIComponent(historyRange)}&currency=${currency}`,
-      { cache: "no-store" }
-    )
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
+    const load = async () => {
+      try {
+        const asset = getAssetBySymbol(symbol);
+        if (asset?.binanceSymbol) {
+          const liveList = await fetchBrowserBinanceCandles(
+            asset.binanceSymbol,
+            timeframe,
+            currency,
+            usdTryRef.current
+          );
+          if (liveList && liveList.length > 15 && active) {
+            setCandles(liveList);
+            candlesRef.current = liveList;
+            setCandleSource("LIVE");
+            setHoverOhlc(liveList[liveList.length - 1] ?? null);
+            setLoadingCandles(false);
+            return;
+          }
+        }
+
+        const res = await apiFetch(
+          `/api/candles?symbol=${encodeURIComponent(symbol)}&tf=${encodeURIComponent(timeframe)}&range=${encodeURIComponent(historyRange)}&currency=${currency}`,
+          { cache: "no-store" }
+        );
+        const data = res.ok ? await res.json() : null;
         if (!active || !data) return;
+
+        // If server returned SIMULATED for a Binance crypto asset, still try browser Binance klines
+        if (data.source !== "LIVE" && asset?.binanceSymbol) {
+          const liveList = await fetchBrowserBinanceCandles(
+            asset.binanceSymbol,
+            timeframe,
+            currency,
+            usdTryRef.current
+          );
+          if (liveList && liveList.length > 15 && active) {
+            setCandles(liveList);
+            candlesRef.current = liveList;
+            setCandleSource("LIVE");
+            setHoverOhlc(liveList[liveList.length - 1] ?? null);
+            return;
+          }
+        }
+
         const list = Array.isArray(data.candles) ? (data.candles as CandlePoint[]) : [];
         setCandles(list);
         candlesRef.current = list;
         setCandleSource(data.source ?? "SIMULATED");
         setHoverOhlc(list[list.length - 1] ?? null);
-      })
-      .catch(() => {})
-      .finally(() => {
+      } catch {
+        // ignore transient errors
+      } finally {
         if (active) setLoadingCandles(false);
-      });
+      }
+    };
+
+    void load();
 
     return () => {
       active = false;

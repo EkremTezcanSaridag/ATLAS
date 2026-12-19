@@ -10,6 +10,7 @@ import React, {
   useState,
 } from "react";
 import type { MarketQuote, MarketSnapshot } from "@/lib/market-data";
+import { hydrateSnapshotWithBrowserBinance } from "@/lib/binance-client";
 import { formatPrice } from "@/lib/format";
 import { apiFetch } from "@/lib/client-api";
 
@@ -205,6 +206,12 @@ export function AppProvider({
       if (res.ok) {
         const data = (await res.json()) as MarketSnapshot;
         setSnapshot(data);
+        // Directly hydrate crypto prices from Binance in user's browser (bypasses Vercel US 451 geo-block!)
+        hydrateSnapshotWithBrowserBinance(data)
+          .then((hydrated) => {
+            if (hydrated !== data) setSnapshot(hydrated);
+          })
+          .catch(() => {});
       }
     } catch {
       // ignore transient errors

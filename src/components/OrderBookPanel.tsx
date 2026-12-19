@@ -3,6 +3,9 @@
 import React, { useEffect, useState } from "react";
 import { Activity, BookOpen } from "lucide-react";
 import type { OrderBookResponse } from "@/app/api/orderbook/route";
+import { useApp } from "@/components/AppProvider";
+import { getAssetBySymbol } from "@/lib/assets";
+import { fetchBrowserBinanceOrderBook } from "@/lib/binance-client";
 import { formatNumber, formatPrice } from "@/lib/format";
 
 interface OrderBookPanelProps {
@@ -18,6 +21,8 @@ function formatQtyCompact(qty: number): string {
 }
 
 export function OrderBookPanel({ symbol, currency }: OrderBookPanelProps) {
+  const { snapshot } = useApp();
+  const usdTry = snapshot?.fx.usdTry ?? 51.35;
   const [tab, setTab] = useState<"BOOK" | "TRADES">("BOOK");
   const [data, setData] = useState<OrderBookResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -28,6 +33,21 @@ export function OrderBookPanel({ symbol, currency }: OrderBookPanelProps) {
 
     const load = async () => {
       try {
+        const asset = getAssetBySymbol(symbol);
+        if (asset?.binanceSymbol) {
+          const liveBook = await fetchBrowserBinanceOrderBook(
+            asset.binanceSymbol,
+            asset.symbol,
+            asset.shortCode,
+            currency,
+            usdTry
+          );
+          if (liveBook && active) {
+            setData(liveBook);
+            setLoading(false);
+            return;
+          }
+        }
         const res = await fetch(
           `/api/orderbook?symbol=${encodeURIComponent(symbol)}&currency=${currency}`,
           { cache: "no-store" }
@@ -49,7 +69,7 @@ export function OrderBookPanel({ symbol, currency }: OrderBookPanelProps) {
       active = false;
       clearInterval(timer);
     };
-  }, [symbol, currency]);
+  }, [symbol, currency, usdTry]);
 
   const buyPct = data?.buyPressurePct ?? 50;
   const sellPct = 100 - buyPct;

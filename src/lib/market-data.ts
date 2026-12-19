@@ -256,10 +256,58 @@ export const marketDiagnostics = {
 };
 
 let cachedSnapshot: { data: MarketSnapshot; expiresAt: number } | null = null;
+let cachedCoinGeckoTickers: { data: Map<string, RawLiveTicker>; expiresAt: number } | null = null;
 const candleCache = new Map<
   string,
   { data: CandlePoint[]; source: "LIVE" | "SIMULATED"; expiresAt: number }
 >();
+
+// US-friendly server-side crypto price feed (1 call = top 250 cryptos live!)
+async function fetchCoinGeckoTickers(): Promise<Map<string, RawLiveTicker>> {
+  const now = Date.now();
+  if (cachedCoinGeckoTickers && cachedCoinGeckoTickers.expiresAt > now) {
+    return cachedCoinGeckoTickers.data;
+  }
+  const result = new Map<string, RawLiveTicker>();
+  try {
+    const res = await fetchWithTimeout(
+      "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1&sparkline=false",
+      3200
+    );
+    if (!res.ok) return result;
+    const rows = (await res.json()) as Array<{
+      symbol?: string;
+      current_price?: number;
+      price_change_percentage_24h?: number;
+      high_24h?: number;
+      low_24h?: number;
+      total_volume?: number;
+    }>;
+    if (Array.isArray(rows)) {
+      for (const row of rows) {
+        const sym = row.symbol?.toUpperCase();
+        const price = row.current_price;
+        if (!sym || !price || !Number.isFinite(price) || price <= 0) continue;
+        const pair = `${sym}USDT`;
+        if (!result.has(pair)) {
+          result.set(pair, {
+            price,
+            changePct24h: Math.round((row.price_change_percentage_24h ?? 0) * 100) / 100,
+            high24h: row.high_24h && Number.isFinite(row.high_24h) ? row.high_24h : undefined,
+            low24h: row.low_24h && Number.isFinite(row.low_24h) ? row.low_24h : undefined,
+            volumeUSD: row.total_volume && Number.isFinite(row.total_volume) ? row.total_volume : undefined,
+          });
+        }
+      }
+    }
+    if (result.size > 0) {
+      cachedCoinGeckoTickers = { data: result, expiresAt: now + 60_000 };
+    }
+  } catch {
+    // Graceful fallback
+  }
+  return result;
+}
 
 async function fetchWithTimeout(url: string, timeoutMs = 3000): Promise<Response> {
   const controller = new AbortController();
@@ -426,9 +474,16 @@ async function fetchYahooTickers(): Promise<Map<string, RawLiveTicker>> {
   if (!probe) return result;
   result.set("USDTRY=X", probe);
 
-  const symbols = ASSET_CATALOG.filter(
+  const priorityCryptoYahoo = ASSET_CATALOG.filter(
+    (a) => a.category === "CRYPTO" && a.yahooSymbol
+  ).map((a) => a.yahooSymbol!);
+
+  const nonCryptoYahoo = ASSET_CATALOG.filter(
     (a) => a.yahooSymbol && !a.binanceSymbol && a.yahooSymbol !== "USDTRY=X"
   ).map((a) => a.yahooSymbol!);
+
+  // Put top crypto Yahoo pairs (BTC-USD, ETH-USD, SOL-USD, etc.) FIRST so they NEVER miss the budget on Vercel US
+  const symbols = Array.from(new Set([...priorityCryptoYahoo, ...nonCryptoYahoo]));
 
   // Controlled batching with a 3.8s total budget so /api/markets always stays fast
   const deadline = Date.now() + 3800;
@@ -458,8 +513,9 @@ export async function getMarketSnapshot(forceRefresh = false): Promise<MarketSna
   marketDiagnostics.cacheMisses++;
   const t0 = Date.now();
 
-  const [binanceMap, yahooMap, openFx] = await Promise.all([
+  const [binanceMap, coinGeckoMap, yahooMap, openFx] = await Promise.all([
     fetchBinanceTickers(),
+    fetchCoinGeckoTickers(),
     fetchYahooTickers(),
     fetchLiveFxRates(),
   ]);
@@ -560,8 +616,9 @@ export async function getMarketSnapshot(forceRefresh = false): Promise<MarketSna
       source = "LIVE";
     } else {
       const binanceHit = asset.binanceSymbol ? binanceMap.get(asset.binanceSymbol) : undefined;
+      const coinGeckoHit = asset.binanceSymbol ? coinGeckoMap.get(asset.binanceSymbol) : undefined;
       const yahooHit = asset.yahooSymbol ? yahooMap.get(asset.yahooSymbol) : undefined;
-      const hit = binanceHit ?? yahooHit;
+      const hit = binanceHit ?? coinGeckoHit ?? yahooHit;
       if (hit) {
         priceNative = hit.price;
         changePct24h = hit.changePct24h;
@@ -945,7 +1002,13 @@ export async function getAssetCandles(
 
   const yahooSym =
     asset.yahooSymbol ??
-    (asset.derivedFromGoldGram ? "GC=F" : asset.derivedFromSilverGram ? "SI=F" : undefined);
+    (asset.category === "CRYPTO"
+      ? `${asset.shortCode}-USD`
+      : asset.derivedFromGoldGram
+        ? "GC=F"
+        : asset.derivedFromSilverGram
+          ? "SI=F"
+          : undefined);
 
   if (!liveCandles && yahooSym && typeof window === "undefined") {
     try {
@@ -986,9 +1049,13 @@ export async function getAssetCandles(
             if (seen.has(ts[i])) continue;
             seen.add(ts[i]);
 
+            const nowSec = Math.floor(Date.now() / 1000);
             const dt = new Date(ts[i] * 1000);
             const yr = dt.getUTCFullYear() + dt.getUTCMonth() / 12;
-            const histFx = interpolateProfile(USDTRY_ANCHORS, yr) * (usdTry / FALLBACK_USDTRY);
+            const histFx =
+              nowSec - ts[i] < 90 * 86400
+                ? usdTry
+                : interpolateProfile(USDTRY_ANCHORS, yr) * (usdTry / FALLBACK_USDTRY);
 
             let factor = 1;
             if (asset.derivedFromGoldGram) {
