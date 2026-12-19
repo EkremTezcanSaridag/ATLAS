@@ -27,6 +27,7 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
 
   const [otpCode, setOtpCode] = useState("");
+  const [showOtpBox, setShowOtpBox] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resending, setResending] = useState(false);
 
@@ -61,11 +62,11 @@ export default function RegisterPage() {
         setStep("VERIFY");
         setResendCooldown(60);
         setInfoMsg(
-          `${email.trim().toLowerCase()} adresine doğrulama e-postası gönderildi.`
+          `${email.trim().toLowerCase()} adresine doğrulama bağlantısı gönderildi.`
         );
         pushToast({
-          title: "Doğrulama Kodu Gönderildi",
-          message: "E-posta gelen kutunu (ve Spam klasörünü) kontrol et.",
+          title: "Doğrulama E-postası Gönderildi",
+          message: "Maildeki 'Confirm email address' linkine tıkla (Spam klasörünü de kontrol et).",
           variant: "info",
         });
         return;
@@ -83,6 +84,39 @@ export default function RegisterPage() {
       }
     } catch {
       setError("Sunucuya bağlanılamadı.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCheckConfirmedLogin = async () => {
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await apiFetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.user) {
+        setError(
+          data.unconfirmed
+            ? "E-postan henüz onaylanmamış görünüyor. Gelen kutundaki 'Confirm email address' linkine tıklayıp tekrar dene."
+            : data.error ?? "Giriş yapılamadı."
+        );
+        return;
+      }
+      setUser(data.user);
+      pushToast({
+        title: "E-posta Doğrulandı",
+        message: `Hoş geldin ${data.user.name}! Hesabın aktif edildi.`,
+        variant: "success",
+      });
+      router.push("/portfoy");
+      router.refresh();
+    } catch {
+      setError("Bağlantı hatası oluştu.");
     } finally {
       setLoading(false);
     }
@@ -246,7 +280,7 @@ export default function RegisterPage() {
                 ) : null}
 
                 <button type="submit" disabled={loading} className="fw-btn-primary w-full py-2.5">
-                  <span>{loading ? "Doğrulama gönderiliyor..." : "Devam Et & Kod Gönder"}</span>
+                  <span>{loading ? "Doğrulama gönderiliyor..." : "Hesap Oluştur & E-posta Doğrula"}</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </form>
@@ -284,9 +318,10 @@ export default function RegisterPage() {
               </div>
 
               <p className="mt-3 text-xs leading-relaxed text-ink-muted">
-                E-postana gönderilen <strong>6 haneli doğrulama kodunu</strong> aşağıya gir{" "}
-                <span className="text-ink">veya</span> gelen maildeki onay bağlantısına tıkla.
-                (Gelen kutusunda göremezsen <strong>Spam / Gereksiz</strong> klasörünü kontrol et.)
+                E-postana gönderilen <strong>&ldquo;Confirm email address&rdquo;</strong> bağlantısına
+                tıkla. Onayladığında otomatik olarak oturumun açılır — istersen telefonundan
+                onaylayıp aşağıdaki butona basarak bu ekranda devam edebilirsin. (Gelen kutusunda
+                göremezsen <strong>Spam / Gereksiz</strong> klasörünü kontrol et.)
               </p>
 
               {infoMsg ? (
@@ -295,43 +330,58 @@ export default function RegisterPage() {
                 </div>
               ) : null}
 
-              <form onSubmit={handleVerifyOtp} className="mt-5 space-y-4">
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium text-ink-muted">
-                    6 Haneli Doğrulama Kodu
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    required
-                    minLength={6}
-                    maxLength={8}
-                    value={otpCode}
-                    onChange={(e) => setOtpCode(e.target.value.replace(/[^0-9]/g, ""))}
-                    placeholder="000000"
-                    className="fw-input text-center font-mono text-xl font-bold tracking-[0.4em]"
-                  />
+              {error ? (
+                <div className="mt-3 rounded-md border border-down/40 bg-down-soft px-3 py-2 text-xs text-down">
+                  {error}
                 </div>
+              ) : null}
 
-                {error ? (
-                  <div className="rounded-md border border-down/40 bg-down-soft px-3 py-2 text-xs text-down">
-                    {error}
-                  </div>
-                ) : null}
-
+              <div className="mt-5 space-y-2.5">
                 <button
-                  type="submit"
-                  disabled={loading || otpCode.length < 6}
-                  className="fw-btn-primary w-full py-2.5 disabled:opacity-50"
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void handleCheckConfirmedLogin()}
+                  className="fw-btn-primary w-full py-2.5"
                 >
-                  <span>{loading ? "Doğrulanıyor..." : "Doğrula ve Giriş Yap"}</span>
+                  <span>{loading ? "Kontrol ediliyor..." : "E-postamı Onayladım, Giriş Yap"}</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
-              </form>
+
+                <button
+                  type="button"
+                  onClick={() => setShowOtpBox((v) => !v)}
+                  className="w-full py-1 text-center text-[11px] font-medium text-ink-faint hover:text-ink"
+                >
+                  {showOtpBox ? "Kod alanını gizle" : "6 haneli doğrulama kodun varsa buraya gir"}
+                </button>
+
+                {showOtpBox ? (
+                  <form onSubmit={handleVerifyOtp} className="flex gap-2 pt-1">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      required
+                      minLength={6}
+                      maxLength={8}
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/[^0-9]/g, ""))}
+                      placeholder="000000"
+                      className="fw-input flex-1 text-center font-mono text-base font-bold tracking-[0.35em]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={loading || otpCode.length < 6}
+                      className="fw-btn-ghost shrink-0 px-3 text-xs font-semibold"
+                    >
+                      Doğrula
+                    </button>
+                  </form>
+                ) : null}
+              </div>
 
               <div className="mt-4 flex items-center justify-between border-t border-line pt-4 text-xs">
-                <span className="text-ink-faint">Kod gelmedi mi?</span>
+                <span className="text-ink-faint">E-posta gelmedi mi?</span>
                 <button
                   type="button"
                   onClick={() => void handleResend()}
@@ -340,7 +390,7 @@ export default function RegisterPage() {
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${resending ? "animate-spin" : ""}`} />
                   <span>
-                    {resendCooldown > 0 ? `Tekrar Gönder (${resendCooldown}s)` : "Kodu Tekrar Gönder"}
+                    {resendCooldown > 0 ? `Tekrar Gönder (${resendCooldown}s)` : "Maili Tekrar Gönder"}
                   </span>
                 </button>
               </div>
