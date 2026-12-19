@@ -2,6 +2,7 @@
 
 import { ASSET_CATALOG, getAssetBySymbol } from "@/lib/assets";
 import { getAssetCandles, getMarketSnapshot, HistoryRange, marketDiagnostics, Timeframe } from "@/lib/market-data";
+import { handleSupabaseUserApi } from "@/lib/supabase-api-handler";
 
 export const IS_STATIC_MODE = process.env.NEXT_PUBLIC_STATIC_MODE === "true";
 
@@ -894,34 +895,22 @@ function isUserStateApi(input: string): boolean {
   return USER_STATE_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(prefix));
 }
 
-function isRemoteServerlessHost(): boolean {
-  if (typeof window === "undefined") return false;
-  const host = window.location.hostname;
-  return host !== "localhost" && host !== "127.0.0.1";
-}
-
-let serverDbFallbackActive = false;
-
 /**
  * Unified API fetch helper:
  * - Market / Candle / Macro / AI / External / OrderBook routes always hit the live Vercel / Next.js server.
- * - User-state routes (auth, watchlist, portfolio, goals, alerts, drawings):
- *   - On localhost: uses real SQLite + Prisma server routes (auto-falls back if DB is unavailable).
- *   - On Vercel / static hosting (read-only serverless FS): persists cleanly in browser storage with zero 500 errors.
+ * - User-state routes (auth, watchlist, portfolio, goals, alerts, drawings) use real Supabase Auth + Postgres (RLS),
+ *   with instant Demo Account fallback for one-click presentations.
  */
 export async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
+  if (isUserStateApi(input)) {
+    const sbRes = await handleSupabaseUserApi(input, init);
+    if (sbRes) return sbRes;
+    return handleStaticApi(input, init);
+  }
+
   if (IS_STATIC_MODE) {
     return handleStaticApi(input, init);
   }
 
-  if (isUserStateApi(input) && (isRemoteServerlessHost() || serverDbFallbackActive)) {
-    return handleStaticApi(input, init);
-  }
-
-  const res = await fetch(input, init);
-  if (isUserStateApi(input) && res.status >= 500) {
-    serverDbFallbackActive = true;
-    return handleStaticApi(input, init);
-  }
-  return res;
+  return fetch(input, init);
 }

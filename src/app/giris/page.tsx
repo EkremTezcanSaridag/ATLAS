@@ -17,12 +17,15 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [needsVerify, setNeedsVerify] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setNeedsVerify(false);
     setLoading(true);
     try {
       const res = await apiFetch("/api/auth/login", {
@@ -33,6 +36,7 @@ export default function LoginPage() {
       const data = await res.json();
       if (!res.ok) {
         setError(data.error ?? "Giriş başarısız.");
+        if (data.unconfirmed) setNeedsVerify(true);
         return;
       }
       setUser(data.user);
@@ -45,6 +49,34 @@ export default function LoginPage() {
       router.refresh();
     } catch {
       setError("Sunucuya bağlanılamadı.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyInlineOtp = async () => {
+    if (otpCode.trim().length < 6) return;
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await apiFetch("/api/auth/verify-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, token: otpCode.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.user) {
+        setError(data.error ?? "Doğrulama kodu geçersiz.");
+        return;
+      }
+      setUser(data.user);
+      pushToast({
+        title: "E-posta Doğrulandı",
+        message: `${data.user.name} olarak giriş yaptınız.`,
+        variant: "success",
+      });
+      router.push("/portfoy");
+      router.refresh();
     } finally {
       setLoading(false);
     }
@@ -154,6 +186,53 @@ export default function LoginPage() {
             {error ? (
               <div className="rounded-md border border-down/40 bg-down-soft px-3 py-2 text-xs text-down">
                 {error}
+              </div>
+            ) : null}
+
+            {needsVerify ? (
+              <div className="space-y-2.5 rounded-md border border-accent/50 bg-accent-soft/30 p-3">
+                <p className="text-xs font-semibold text-ink">
+                  E-postana gelen 6 haneli doğrulama kodunu gir:
+                </p>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={8}
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value.replace(/[^0-9]/g, ""))}
+                    placeholder="000000"
+                    className="fw-input flex-1 text-center font-mono text-sm font-bold tracking-[0.3em]"
+                  />
+                  <button
+                    type="button"
+                    disabled={loading || otpCode.length < 6}
+                    onClick={() => void handleVerifyInlineOtp()}
+                    className="fw-btn-primary shrink-0 px-3 py-1.5 text-xs"
+                  >
+                    Doğrula
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const r = await apiFetch("/api/auth/resend-otp", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ email }),
+                    });
+                    if (r.ok) {
+                      pushToast({
+                        title: "Doğrulama Kodu Tekrar Gönderildi",
+                        message: "E-posta gelen kutunu ve Spam klasörünü kontrol et.",
+                        variant: "info",
+                      });
+                    }
+                  }}
+                  className="text-[11px] font-semibold text-accent hover:underline"
+                >
+                  Kodu tekrar gönder →
+                </button>
               </div>
             ) : null}
 

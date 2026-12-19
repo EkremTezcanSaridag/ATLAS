@@ -136,7 +136,7 @@ export default function SettingsPage() {
         <div>
           <h1 className="text-lg font-bold text-ink">Sistem Durumu & Hesap Ayarları</h1>
           <p className="text-xs text-ink-muted">
-            Hibrit piyasa motoru teşhisi, SQLite veritabanı istatistikleri ve oturum güvenliği.
+            Hibrit piyasa motoru teşhisi, Supabase PostgreSQL veritabanı istatistikleri ve oturum güvenliği.
           </p>
         </div>
         <button

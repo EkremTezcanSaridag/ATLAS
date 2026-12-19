@@ -465,10 +465,15 @@ export async function getMacroOverview(): Promise<MacroOverviewResponse> {
       ),
     ]);
     const seenTitles = new Set<string>();
-    const nonFinanceNoise = /deprem|süper lig|galatasaray|fenerbahçe|beşiktaş|cinayet|trafik kazası|hava durumu|magazin/i;
+    const nonFinanceNoise =
+      /aktüel|katalog|a101|a-101|\bbim\b|bim'de|şok market|migros|indirim|fırsat ürün|kampanya ürün|deprem|süper lig|galatasaray|fenerbahçe|beşiktaş|trabzonspor|\bmaç\b|transfer|cinayet|trafik kazası|hava durumu|kar yağışı|sağanak|magazin|dizi|burç|astroloji|imsakiye|ehliyet|ösym|\byks\b|\bkpss\b|okullar tatil/i;
+    const financeWhitelist =
+      /borsa|\bbist\b|hisse|altın|altin|gümüş|gumus|\bons\b|dolar|euro|\bkur\b|tcmb|\bfed\b|\becb\b|faiz|enflasyon|tüfe|üfe|bitcoin|\bbtc\b|\beth\b|ethereum|kripto|crypto|solana|petrol|brent|emtia|ekonomi|piyasa|yatırım|tefas|\betf\b|bilanço|temettü|halka arz|endeks|nasdaq|s&p|wall street|tahvil|\bcds\b|merkez bankası|ihracat|ithalat|cari|gsyh|\bgdp\b|istihdam|resesyon|banka|mevduat|kredi|gold|silver|stock|market|inflation|rate|treasury|yield|\boil\b|earnings|nvidia|apple|tesla|microsoft|thyao|asels|garan|tüpraş|döviz|parite|kuyum|gram altın|çeyrek/i;
     const liveItems: NewsItem[] = [];
     for (const item of feeds.flat()) {
-      if (nonFinanceNoise.test(item.title)) continue;
+      const text = `${item.title} ${item.summary}`;
+      if (nonFinanceNoise.test(text)) continue;
+      if (!financeWhitelist.test(text)) continue;
       const key = item.title.toLowerCase().slice(0, 48);
       if (seenTitles.has(key)) continue;
       seenTitles.add(key);
