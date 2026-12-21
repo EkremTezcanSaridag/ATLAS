@@ -163,4 +163,14 @@ Tarayıcıda `http://localhost:3000` adresini açın.
 
 ---
 
+## Geliştirme Ekibi
+
+| İsim Soyisim | Görev |
+| --- | --- |
+| **Ekrem Tezcan Sarıdağ** | Ön Yüz Yazılım Geliştirme |
+| **Mehmet Harman** | Ön Yüz Yazılım Geliştirme |
+| **Muhammed Hüseyin Yılmaz** | Ön Yüz Yazılım Geliştirme |
+
+---
+
 > **Not:** Platformdaki fiyat, grafik ve yapay zekâ yorumları eğitim ve bilgilendirme amaçlıdır; yatırım tavsiyesi niteliği taşımaz.

@@ -18,6 +18,7 @@ import {
   Search,
   Settings2,
   Sun,
+  Users,
   X,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
@@ -46,6 +47,7 @@ const NAV_GROUPS = [
       { href: "/portfoy", label: "Portföyüm", icon: Briefcase },
       { href: "/alarmlar", label: "Fiyat Alarmları", icon: Bell },
       { href: "/ayarlar", label: "Sistem & Ayarlar", icon: Settings2 },
+      { href: "/ekip", label: "Ekip", icon: Users },
     ],
   },
 ];
@@ -545,9 +547,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <footer className="mt-8 border-t border-line px-5 py-4 print:hidden">
           <div className="mx-auto flex max-w-[1360px] flex-col items-center justify-between gap-2 text-[11px] text-ink-faint sm:flex-row">
-            <span>
-              {BRAND.name} — {BRAND.tagline}
-            </span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span>
+                {BRAND.name} — {BRAND.tagline}
+              </span>
+              <span className="text-line-strong">·</span>
+              <Link
+                href="/ekip"
+                className="inline-flex items-center gap-1 font-medium text-ink-muted transition hover:text-accent"
+              >
+                <Users className="h-3 w-3" />
+                <span>Ekip</span>
+              </Link>
+            </div>
             <span>Kısayol: Ctrl+K · Veriler bilgilendirme amaçlıdır.</span>
           </div>
         </footer>
