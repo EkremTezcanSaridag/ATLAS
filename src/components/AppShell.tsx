@@ -127,6 +127,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  const cmdPages = useMemo(() => {
+    const q = cmdQuery.trim().toLowerCase();
+    const allPages = NAV_GROUPS.flatMap((g) => g.items);
+    if (!q) return allPages;
+    return allPages.filter(
+      (p) => p.label.toLowerCase().includes(q) || p.href.toLowerCase().includes(q)
+    );
+  }, [cmdQuery]);
+
   const cmdAssets = useMemo(() => {
     const q = cmdQuery.trim().toLowerCase();
     const list = snapshot?.quotes ?? [];
@@ -571,6 +580,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </kbd>
             </div>
             <div className="max-h-80 overflow-y-auto p-2">
+              {cmdPages.length > 0 ? (
+                <div className="mb-2 border-b border-line pb-2">
+                  <p className="px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-faint">
+                    Sayfalar ({cmdPages.length})
+                  </p>
+                  <div className="grid grid-cols-2 gap-1">
+                    {cmdPages.map((p) => {
+                      const Icon = p.icon;
+                      return (
+                        <button
+                          key={p.href}
+                          type="button"
+                          onClick={() => {
+                            setCmdOpen(false);
+                            router.push(p.href);
+                          }}
+                          className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-ink-muted hover:bg-elevated hover:text-ink"
+                        >
+                          <Icon className="h-3.5 w-3.5 text-accent" />
+                          <span className="truncate font-medium">{p.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+
               <p className="px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-faint">
                 Varlıklar ({cmdAssets.length})
               </p>

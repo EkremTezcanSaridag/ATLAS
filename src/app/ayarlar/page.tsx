@@ -105,7 +105,7 @@ export default function SettingsPage() {
       setNewPassword("");
       pushToast({
         title: "Şifre Güncellendi",
-        message: "Yeni şifreniz scrypt ile tuzlanarak kaydedildi.",
+        message: "Yeni şifreniz güvenli şekilde kaydedildi.",
         variant: "success",
       });
     } finally {

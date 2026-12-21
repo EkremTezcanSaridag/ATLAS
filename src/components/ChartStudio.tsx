@@ -15,6 +15,7 @@ import {
 } from "lightweight-charts";
 import {
   BellPlus,
+  Camera,
   CandlestickChart,
   Columns2,
   GitCompareArrows,
@@ -714,8 +715,46 @@ export function ChartStudio() {
           value: updated.close,
         });
       }
+      setViewportTick((t) => t + 1);
     } catch {}
   }, [currentQuote, currency, chartStyle, compareSymbol]);
+
+  // ESC cancels active drawing draft or returns to cursor mode
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (pendingTextPoint) {
+          setPendingTextPoint(null);
+        } else if (draftStart) {
+          setDraftStart(null);
+          setCursorPoint(null);
+        } else if (activeTool !== "CURSOR") {
+          setActiveTool("CURSOR");
+          setCursorPoint(null);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [draftStart, activeTool, pendingTextPoint]);
+
+  const handleDownloadChartPng = useCallback(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    try {
+      const canvas = chart.takeScreenshot();
+      const url = canvas.toDataURL("image/png");
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `atlas-${symbol.toLowerCase()}-${timeframe}.png`;
+      a.click();
+      pushToast({
+        title: "Grafik Kaydedildi",
+        message: `${symbol} (${timeframe}) PNG olarak indirildi.`,
+        variant: "success",
+      });
+    } catch {}
+  }, [symbol, timeframe, pushToast]);
 
   const handleZoom = useCallback((factor: number) => {
     const chart = chartRef.current;
@@ -738,53 +777,114 @@ export function ChartStudio() {
     chart.timeScale().fitContent();
   }, []);
 
-  const pointToXY = useCallback((pt: DrawingPoint): { x: number; y: number } | null => {
+  // Exact piecewise inverse mapping between chart logical index and candle timestamps.
+  // Eliminates backward jumping across weekend gaps, non-uniform Yahoo bars, and right whitespace.
+  const getPlotBounds = useCallback(() => {
     const chart = chartRef.current;
-    const series = mainSeriesRef.current;
-    const list = candlesRef.current;
-    if (!chart || !series || list.length < 2) return null;
-
-    const y = series.priceToCoordinate(pt.price);
-    if (y === null) return null;
-
-    let x = chart.timeScale().timeToCoordinate(pt.time as UTCTimestamp);
-    if (x === null) {
-      const firstT = list[0].time;
-      const lastT = list[list.length - 1].time;
-      const step = (lastT - firstT) / Math.max(1, list.length - 1);
-      if (step > 0) {
-        const estLogical = (pt.time - firstT) / step;
-        x = chart.timeScale().logicalToCoordinate(estLogical as Logical);
+    let rightScaleW = 68;
+    let bottomScaleH = 28;
+    try {
+      const psW = chart?.priceScale("right").width();
+      if (typeof psW === "number" && psW > 20 && psW < chartSize.width - 60) {
+        rightScaleW = psW;
       }
+      const tsH = chart?.timeScale().height();
+      if (typeof tsH === "number" && tsH > 12 && tsH < chartSize.height - 60) {
+        bottomScaleH = tsH;
+      }
+    } catch {}
+    return {
+      plotW: Math.max(100, chartSize.width - rightScaleW),
+      plotH: Math.max(100, chartSize.height - bottomScaleH),
+    };
+  }, [chartSize.width, chartSize.height]);
+
+  const timeToLogicalIndex = useCallback((timeSec: number, list: CandlePoint[]): number => {
+    const n = list.length;
+    const firstT = list[0].time;
+    const lastT = list[n - 1].time;
+    const leftStep = Math.max(1, list[1].time - firstT);
+    const rightStep = Math.max(1, lastT - list[n - 2].time);
+
+    if (timeSec <= firstT) {
+      return (timeSec - firstT) / leftStep;
     }
-    if (x === null) return null;
-    return { x, y };
-  }, []);
-
-  const xyToPoint = useCallback((x: number, y: number): DrawingPoint | null => {
-    const chart = chartRef.current;
-    const series = mainSeriesRef.current;
-    const list = candlesRef.current;
-    if (!chart || !series || list.length < 2) return null;
-
-    const price = series.coordinateToPrice(y);
-    if (price === null || !Number.isFinite(price)) return null;
-
-    const rawTime = chart.timeScale().coordinateToTime(x);
-    let timeSec: number;
-    if (typeof rawTime === "number") {
-      timeSec = rawTime;
-    } else {
-      const logical = chart.timeScale().coordinateToLogical(x);
-      if (logical === null) return null;
-      const firstT = list[0].time;
-      const lastT = list[list.length - 1].time;
-      const step = (lastT - firstT) / Math.max(1, list.length - 1);
-      timeSec = Math.round(firstT + logical * step);
+    if (timeSec >= lastT) {
+      return n - 1 + (timeSec - lastT) / rightStep;
     }
 
-    return { time: timeSec, price: Math.round(price * 10000) / 10000 };
+    // Binary search for segment list[lo].time <= timeSec <= list[lo + 1].time
+    let lo = 0;
+    let hi = n - 1;
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >> 1;
+      if (list[mid].time <= timeSec) lo = mid;
+      else hi = mid;
+    }
+    const segSpan = Math.max(1, list[lo + 1].time - list[lo].time);
+    return lo + (timeSec - list[lo].time) / segSpan;
   }, []);
+
+  const logicalIndexToTime = useCallback((logical: number, list: CandlePoint[]): number => {
+    const n = list.length;
+    const firstT = list[0].time;
+    const lastT = list[n - 1].time;
+    const leftStep = Math.max(1, list[1].time - firstT);
+    const rightStep = Math.max(1, lastT - list[n - 2].time);
+
+    if (logical <= 0) {
+      return Math.round(firstT + logical * leftStep);
+    }
+    if (logical >= n - 1) {
+      return Math.round(lastT + (logical - (n - 1)) * rightStep);
+    }
+
+    const idx = Math.floor(logical);
+    const frac = logical - idx;
+    const segSpan = list[idx + 1].time - list[idx].time;
+    return Math.round(list[idx].time + frac * segSpan);
+  }, []);
+
+  const pointToXY = useCallback(
+    (pt: DrawingPoint): { x: number; y: number } | null => {
+      const chart = chartRef.current;
+      const series = mainSeriesRef.current;
+      const list = candlesRef.current;
+      if (!chart || !series || list.length < 2) return null;
+
+      const y = series.priceToCoordinate(pt.price);
+      if (y === null || !Number.isFinite(y)) return null;
+
+      const logical = timeToLogicalIndex(pt.time, list);
+      const x = chart.timeScale().logicalToCoordinate(logical as Logical);
+      if (x === null || !Number.isFinite(x)) return null;
+      return { x, y };
+    },
+    [timeToLogicalIndex]
+  );
+
+  const xyToPoint = useCallback(
+    (x: number, y: number): DrawingPoint | null => {
+      const chart = chartRef.current;
+      const series = mainSeriesRef.current;
+      const list = candlesRef.current;
+      if (!chart || !series || list.length < 2) return null;
+
+      const { plotW, plotH } = getPlotBounds();
+      const clampedX = Math.max(0, Math.min(plotW - 1, x));
+      const clampedY = Math.max(0, Math.min(plotH - 1, y));
+
+      const price = series.coordinateToPrice(clampedY);
+      if (price === null || !Number.isFinite(price)) return null;
+
+      const logical = chart.timeScale().coordinateToLogical(clampedX);
+      if (logical === null || !Number.isFinite(logical)) return null;
+
+      const timeSec = logicalIndexToTime(logical, list);
+      return { time: timeSec, price: Math.round(price * 10000) / 10000 };
+    },
+    [getPlotBounds, logicalIndexToTime]
+  );
 
   const persistDrawing = useCallback(
     async (
@@ -872,17 +972,31 @@ export function ChartStudio() {
   const handleOverlayMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
     if (activeTool === "CURSOR") return;
     const rect = e.currentTarget.getBoundingClientRect();
-    setCursorPoint(xyToPoint(e.clientX - rect.left, e.clientY - rect.top));
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const { plotW, plotH } = getPlotBounds();
+    if (x > plotW || y > plotH) {
+      setCursorPoint(null);
+      return;
+    }
+    setCursorPoint(xyToPoint(x, y));
   };
 
   const handleOverlayClick = async (e: React.MouseEvent<SVGSVGElement>) => {
     if (activeTool === "CURSOR") return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const pt = xyToPoint(e.clientX - rect.left, e.clientY - rect.top);
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const { plotW, plotH } = getPlotBounds();
+    if (x > plotW || y > plotH) return;
+
+    const pt = xyToPoint(x, y);
     if (!pt) return;
 
     if (activeTool === "HORIZONTAL") {
       await persistDrawing("HORIZONTAL", [pt], `Seviye ${formatPrice(pt.price, currency)}`);
+      setCursorPoint(null);
+      setActiveTool("CURSOR");
       return;
     }
     if (activeTool === "TEXT") {
@@ -905,6 +1019,8 @@ export function ChartStudio() {
     } else {
       await persistDrawing(activeTool, [draftStart, pt]);
       setDraftStart(null);
+      setCursorPoint(null);
+      setActiveTool("CURSOR");
     }
   };
 
@@ -914,6 +1030,7 @@ export function ChartStudio() {
     await persistDrawing("TEXT", [pendingTextPoint], textInput.trim());
     setPendingTextPoint(null);
     setTextInput("");
+    setActiveTool("CURSOR");
   };
 
   const handleQuickAlertSubmit = async (e: React.FormEvent) => {
@@ -1365,6 +1482,15 @@ export function ChartStudio() {
 
             <button
               type="button"
+              onClick={handleDownloadChartPng}
+              className="fw-btn-ghost px-2 py-1.5"
+              title="Grafiği PNG olarak indir"
+            >
+              <Camera className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              type="button"
               onClick={() => setIsFullscreen((v) => !v)}
               className="fw-btn-ghost px-2 py-1.5"
               title="Tam Ekran"
@@ -1711,9 +1837,11 @@ export function ChartStudio() {
               <span className="font-mono text-[10px]">
                 {candleSource === "LIVE" ? "CANLI" : "TARİHSEL HİBRİT"}
               </span>
-              {draftStart ? (
+              {activeTool !== "CURSOR" ? (
                 <span className="rounded bg-accent-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-accent">
-                  2. noktaya tıkla
+                  {draftStart
+                    ? "2. noktaya tıkla (İptal: ESC)"
+                    : `${DRAWING_TOOLS.find((t) => t.id === activeTool)?.label ?? "Çizim"} · İptal: ESC`}
                 </span>
               ) : null}
             </div>
@@ -1803,35 +1931,51 @@ export function ChartStudio() {
                   width={chartSize.width}
                   height={chartSize.height}
                   onMouseMove={handleOverlayMouseMove}
+                  onMouseLeave={() => setCursorPoint(null)}
                   onClick={handleOverlayClick}
+                  onContextMenu={(e) => {
+                    if (activeTool !== "CURSOR") {
+                      e.preventDefault();
+                      setDraftStart(null);
+                      setCursorPoint(null);
+                      setActiveTool("CURSOR");
+                    }
+                  }}
                   className={`absolute inset-0 z-10 ${
                     activeTool === "CURSOR"
                       ? "pointer-events-none"
                       : "pointer-events-auto cursor-crosshair"
                   }`}
                 >
-                  {drawings.map((d) => renderDrawingSvg(d, false))}
+                  <defs>
+                    <clipPath id="atlasPlotClip">
+                      <rect x={0} y={0} width={getPlotBounds().plotW} height={getPlotBounds().plotH} />
+                    </clipPath>
+                  </defs>
+                  <g clipPath="url(#atlasPlotClip)">
+                    {drawings.map((d) => renderDrawingSvg(d, false))}
 
-                  {draftStart &&
-                  cursorPoint &&
-                  activeTool !== "CURSOR" &&
-                  activeTool !== "HORIZONTAL" &&
-                  activeTool !== "TEXT" &&
-                  activeTool !== "MEASURE"
-                    ? renderDrawingSvg(
-                        { id: "preview-draft", tool: activeTool, points: [draftStart, cursorPoint], color: drawColor },
-                        true
-                      )
-                    : null}
+                    {draftStart &&
+                    cursorPoint &&
+                    activeTool !== "CURSOR" &&
+                    activeTool !== "HORIZONTAL" &&
+                    activeTool !== "TEXT" &&
+                    activeTool !== "MEASURE"
+                      ? renderDrawingSvg(
+                          { id: "preview-draft", tool: activeTool, points: [draftStart, cursorPoint], color: drawColor },
+                          true
+                        )
+                      : null}
 
-                  {activeTool === "HORIZONTAL" && cursorPoint
-                    ? renderDrawingSvg(
-                        { id: "preview-horiz", tool: "HORIZONTAL", points: [cursorPoint], color: drawColor },
-                        true
-                      )
-                    : null}
+                    {activeTool === "HORIZONTAL" && cursorPoint
+                      ? renderDrawingSvg(
+                          { id: "preview-horiz", tool: "HORIZONTAL", points: [cursorPoint], color: drawColor },
+                          true
+                        )
+                      : null}
 
-                  {renderMeasureOverlay()}
+                    {renderMeasureOverlay()}
+                  </g>
                 </svg>
 
                 {pendingTextPoint ? (
