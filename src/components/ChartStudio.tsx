@@ -845,30 +845,51 @@ export function ChartStudio() {
     return Math.round(list[idx].time + frac * segSpan);
   }, []);
 
+  const getTimeScaleTransform = useCallback(
+    (list: CandlePoint[]): { x0: number; barSpacing: number } | null => {
+      const chart = chartRef.current;
+      if (!chart || list.length < 2) return null;
+      const ts = chart.timeScale();
+      const span = list.length - 1;
+      // lightweight-charts logicalToCoordinate() returns 0 for any non-integer index;
+      // anchor strictly on exact integers 0 and span to derive the exact affine transform.
+      const x0 = ts.logicalToCoordinate(0 as Logical);
+      const xN = ts.logicalToCoordinate(span as Logical);
+      if (x0 === null || xN === null || !Number.isFinite(x0) || !Number.isFinite(xN)) {
+        return null;
+      }
+      const barSpacing = (xN - x0) / span;
+      if (!Number.isFinite(barSpacing) || barSpacing <= 1e-6) return null;
+      return { x0, barSpacing };
+    },
+    []
+  );
+
   const pointToXY = useCallback(
     (pt: DrawingPoint): { x: number; y: number } | null => {
-      const chart = chartRef.current;
       const series = mainSeriesRef.current;
       const list = candlesRef.current;
-      if (!chart || !series || list.length < 2) return null;
+      if (!series || list.length < 2) return null;
 
       const y = series.priceToCoordinate(pt.price);
       if (y === null || !Number.isFinite(y)) return null;
 
+      const transform = getTimeScaleTransform(list);
+      if (!transform) return null;
+
       const logical = timeToLogicalIndex(pt.time, list);
-      const x = chart.timeScale().logicalToCoordinate(logical as Logical);
-      if (x === null || !Number.isFinite(x)) return null;
+      const x = transform.x0 + logical * transform.barSpacing;
+      if (!Number.isFinite(x)) return null;
       return { x, y };
     },
-    [timeToLogicalIndex]
+    [getTimeScaleTransform, timeToLogicalIndex]
   );
 
   const xyToPoint = useCallback(
     (x: number, y: number): DrawingPoint | null => {
-      const chart = chartRef.current;
       const series = mainSeriesRef.current;
       const list = candlesRef.current;
-      if (!chart || !series || list.length < 2) return null;
+      if (!series || list.length < 2) return null;
 
       const { plotW, plotH } = getPlotBounds();
       const clampedX = Math.max(0, Math.min(plotW - 1, x));
@@ -877,13 +898,16 @@ export function ChartStudio() {
       const price = series.coordinateToPrice(clampedY);
       if (price === null || !Number.isFinite(price)) return null;
 
-      const logical = chart.timeScale().coordinateToLogical(clampedX);
-      if (logical === null || !Number.isFinite(logical)) return null;
+      const transform = getTimeScaleTransform(list);
+      if (!transform) return null;
+
+      const logical = (clampedX - transform.x0) / transform.barSpacing;
+      if (!Number.isFinite(logical)) return null;
 
       const timeSec = logicalIndexToTime(logical, list);
       return { time: timeSec, price: Math.round(price * 10000) / 10000 };
     },
-    [getPlotBounds, logicalIndexToTime]
+    [getPlotBounds, getTimeScaleTransform, logicalIndexToTime]
   );
 
   const persistDrawing = useCallback(
