@@ -96,37 +96,46 @@ flowchart LR
 ## Proje Klasör Yapısı
 
 ```text
-src/
-├── app/
-│   ├── page.tsx                  # Piyasa Özeti (Ana Sayfa)
-│   ├── grafik/page.tsx           # Grafik Stüdyosu (Mum, İndikatör, Çizim, Emir Defteri, AI)
-│   ├── analiz/page.tsx           # Treemap Isı Haritası, Korelasyon Matrisi, Teknik Tarayıcı
-│   ├── araclar/page.tsx          # DCA Birikim Simülatörü & Risk/Ödül (R:R) Hesaplayıcı
-│   ├── makro/page.tsx            # TCMB Kurları, Makro Göstergeler, Takvim & AI Haber Detayı
-│   ├── portfoy/page.tsx          # 100.000 ₺ Sanal Borsa (Paper Trading) & Kişisel Portföy
-│   ├── alarmlar/page.tsx         # Canlı Fiyat Alarmları
-│   ├── ayarlar/page.tsx          # Sistem Teşhis, Tema/Birim & Hesap Güvenliği
-│   ├── giris/ & kayit/           # Supabase Auth Giriş & E-posta Doğrulamalı Kayıt
-│   └── api/                      # markets, candles, external, orderbook, macro, ai, news-brief, simulate...
-├── components/                   # AppProvider, AppShell, ChartStudio, OrderBookPanel, PaperTradingPanel,
-│                                 # MarketsDashboard, WorldMarketSessions, GlobalPulseAndTcmb,
-│                                 # FearGreedGauge, AtlasAiWidget, LiveNewsToast, AtlasLogo
-└── lib/                          # assets.ts (416 varlık), market-data.ts, binance-client.ts,
+ATLAS/
+├── AGENTS.md                     # YZ destekli kodlama kuralları ve geliştirme prensipleri
+├── .env.example                  # Örnek ortam değişkenleri şablonu
+├── supabase/
+│   └── schema.sql                # Canlı Supabase PostgreSQL 17 tablo + RLS şeması
+├── prisma/
+│   ├── schema.prisma             # Referans ORM şeması
+│   └── seed.ts                   # Örnek başlangıç verileri
+└── src/
+    ├── app/
+    │   ├── page.tsx              # Piyasa Özeti (Ana Sayfa)
+    │   ├── grafik/page.tsx       # Grafik Stüdyosu (Mum, İndikatör, Çizim, Emir Defteri, AI)
+    │   ├── analiz/page.tsx       # Treemap Isı Haritası, Korelasyon Matrisi, Teknik Tarayıcı
+    │   ├── araclar/page.tsx      # DCA Birikim Simülatörü & Risk/Ödül (R:R) Hesaplayıcı
+    │   ├── makro/page.tsx        # TCMB Kurları, Makro Göstergeler, Takvim & AI Haber Detayı
+    │   ├── portfoy/page.tsx      # 100.000 ₺ Sanal Borsa (Paper Trading) & Kişisel Portföy
+    │   ├── alarmlar/page.tsx     # Canlı Fiyat Alarmları
+    │   ├── ayarlar/page.tsx      # Sistem Teşhis, Tema/Birim & Hesap Güvenliği
+    │   ├── ekip/page.tsx         # Geliştirme Ekibi
+    │   ├── giris/ & kayit/       # Supabase Auth Giriş & E-posta Doğrulamalı Kayıt
+    │   └── api/                  # markets, candles, external, orderbook, macro, ai, news-brief...
+    ├── components/               # AppProvider, AppShell, ChartStudio, OrderBookPanel, PaperTradingPanel,
+    │                             # MarketsDashboard, WorldMarketSessions, GlobalPulseAndTcmb,
+    │                             # FearGreedGauge, AtlasAiWidget, LiveNewsToast, AtlasLogo
+    └── lib/                      # assets.ts (416 varlık), market-data.ts, binance-client.ts,
                                   # external-feeds.ts, macro-news.ts, indicators.ts,
                                   # supabase-client.ts, supabase-api-handler.ts, format.ts
 ```
 
 ---
 
-## Kurulum ve Yerel Çalıştırma
+## Kurulum, Çalıştırma, Derleme ve Yayınlama
 
 ### Gereksinimler
 - **Node.js 20+** ve **npm**
 
-### Adımlar
+### 1. Kurulum ve Yerel Çalıştırma
 
 ```bash
-# 1. Depoyu klonlayın
+# 1. Depoyu klonlayın (veya ZIP arşivini açın)
 git clone https://github.com/EkremTezcanSaridag/ATLAS.git
 cd ATLAS
 
@@ -134,13 +143,38 @@ cd ATLAS
 npm install
 
 # 3. Ortam değişkenlerini ayarlayın (.env)
-cp .env.example .env   # veya aşağıdakileri .env dosyasına ekleyin
+cp .env.example .env   # GROQ_API_KEY ve Supabase değerlerinizi girin
 
 # 4. Geliştirme sunucusunu başlatın
 npm run dev
 ```
 
 Tarayıcıda `http://localhost:3000` adresini açın.
+
+### 2. Derleme (Production Build) ve Prod Çalıştırma
+
+```bash
+# TypeScript tip kontrolü
+npx tsc --noEmit
+
+# Next.js üretim derlemesi
+npm run build
+
+# Derlenen uygulamayı yerelde production modunda çalıştırma
+npm run start
+```
+
+### 3. Veritabanı Kurulumu (Supabase PostgreSQL 17)
+
+1. [Supabase](https://supabase.com/) üzerinde yeni bir proje oluşturun.
+2. SQL Editor içinde [`supabase/schema.sql`](supabase/schema.sql) dosyasını çalıştırarak 7 tabloyu, indeksleri ve Row-Level Security (RLS) politikalarını tek seferde oluşturun.
+3. `Authentication → URL Configuration` altında **Site URL** olarak canlı alan adınızı (örn. `https://atlas-ckwz.vercel.app`) ve **Redirect URLs** olarak `https://atlas-ckwz.vercel.app/**` tanımlayın.
+
+### 4. Yayınlama (Vercel Deploy)
+
+1. GitHub deposunu [Vercel](https://vercel.com/) panelinden içe aktarın (Framework Preset: **Next.js**, Build Command: `npm run build`).
+2. `Settings → Environment Variables` ekranında aşağıdaki ortam değişkenlerini tanımlayın.
+3. `main` dalına yapılan her `git push` otomatik olarak derlenip canlıya alınır.
 
 ### Ortam Değişkenleri (`.env` / Vercel Environment Variables)
 
