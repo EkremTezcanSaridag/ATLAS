@@ -35,7 +35,16 @@ Bu belge, **Atlas** projesinin yapay zekâ destekli kodlama (Google Antigravity)
 
 ---
 
-## 3. Geliştirme & Doğrulama Akışı (Her Değişiklikte)
+## 3. Uygulama İçi Sistem Prompt'ları ve YZ Entegrasyonu
+Projede hem geliştirme aşamasında (kodlama ajanı olarak **Antigravity**) hem de çalışma zamanında (Groq **Llama 3.3**) sistem prompt'ları kullanılmıştır:
+- **Atlas AI Sohbet, Grafik Teknik Yorumu & Portföy Röntgeni Sistem Prompt'u:** `src/app/api/ai/route.ts`
+  - Canlı fiyat bağlamı (`marketContext`) enjekte edilir; modelin uydurma fiyat üretmemesi (halüsinasyon önleme) ve yalnızca sağlanan canlı verilere dayanarak kısa, yapılandırılmış Türkçe analiz vermesi zorunlu tutulur.
+- **AI Haber Analizi Sistem Prompt'u:** `src/app/api/news-brief/route.ts`
+  - Orijinal haber sayfasından çekilen özet ve paragrafları yapılandırılmış JSON şemasına (`detailedSummary`, `keyTakeaways`, `marketImpact`, `affectedSymbols`) dönüştürür; sonuçlar sunucu belleğinde önbelleklenerek token maliyeti azaltılır.
+
+---
+
+## 4. Geliştirme & Doğrulama Akışı (Her Değişiklikte)
 1. **Tip Kontrolü:** `npx tsc --noEmit` sıfır hata vermelidir.
 2. **Üretim Derlemesi:** `npm run build` tüm sayfaları ve API uçlarını hatasız derlemelidir.
 3. **Canlı Doğrulama:** `git push origin main` sonrası Vercel dağıtımında hedef sayfalar tarayıcıda açılarak 0 konsol hatası ve görsel doğruluk kontrol edilir.

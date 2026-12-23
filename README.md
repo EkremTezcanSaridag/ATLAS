@@ -130,7 +130,10 @@ ATLAS/
 ## Kurulum, Çalıştırma, Derleme ve Yayınlama
 
 ### Gereksinimler
-- **Node.js 20+** ve **npm**
+- **Node.js 20+** (önerilen: Node.js 22 LTS)
+- **npm 10+**
+- **Supabase (PostgreSQL 17)** hesabı *(canlı veritabanı & kimlik doğrulama için; varsayılan demo bağlantı tanımlıdır)*
+- **Groq API** anahtarı *(ücretsiz katman; Atlas AI ve AI haber analizi için)*
 
 ### 1. Kurulum ve Yerel Çalıştırma
 
@@ -151,7 +154,27 @@ npm run dev
 
 Tarayıcıda `http://localhost:3000` adresini açın.
 
-### 2. Derleme (Production Build) ve Prod Çalıştırma
+### 2. Ortam Değişkenleri (`.env.example` / Vercel Environment Variables)
+
+`.env.example` dosyasındaki tüm değişkenler, ne işe yaradıkları ve nereden alınacakları:
+
+| Değişken | Zorunlu | Ne İşe Yarar? | Nereden Alınır? |
+| --- | --- | --- | --- |
+| `GROQ_API_KEY` *(veya `groq`)* | Önerilen | Atlas AI sohbeti, Grafik AI Yorumu, Portföy Röntgeni ve AI Haber Özeti için sunucu taraflı LLM çağrıları | [Groq Console → API Keys](https://console.groq.com/keys) |
+| `NEXT_PUBLIC_SUPABASE_URL` | Opsiyonel | Supabase PostgreSQL ve Auth uç noktası (boş bırakılırsa varsayılan proje URL'si kullanılır) | Supabase Dashboard → `Project Settings → API` |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Opsiyonel | RLS (Row-Level Security) ile korunan genel istemci anahtarı | Supabase Dashboard → `Project Settings → API` |
+| `DATABASE_URL` | Opsiyonel | Yalnızca yerel Prisma CLI şema araçları (`prisma db push` / `prisma/seed.ts`) çalıştırılacaksa kullanılır | Yerel dosya yolu (`file:./dev.db`) |
+
+### 3. Veritabanı Kurulumu ve Örnek Veri (Seed)
+
+1. [Supabase](https://supabase.com/) üzerinde yeni bir proje oluşturun.
+2. SQL Editor içinde [`supabase/schema.sql`](supabase/schema.sql) dosyasını çalıştırarak 7 tabloyu (`profiles`, `watchlist_items`, `portfolio_items`, `portfolio_transactions`, `savings_goals`, `price_alerts`, `chart_drawings`), indeksleri ve Row-Level Security (RLS) politikalarını tek seferde oluşturun.
+3. `Authentication → URL Configuration` altında **Site URL** olarak canlı alan adınızı (örn. `https://atlas-ckwz.vercel.app`) ve **Redirect URLs** olarak `https://atlas-ckwz.vercel.app/**` tanımlayın.
+4. **Örnek Veri (Seed):**
+   - Uygulamadaki sol alt **`Demo Aç`** (`demo@atlas.app` / `demo1234`) akışı ilk girişte 4 örnek portföy pozisyonu, izleme listesi, birikim hedefi, fiyat alarmları ve örnek grafik çizimini otomatik olarak Supabase'e yükler.
+   - Referans yerel şema ve örnek veri dosyaları [`prisma/schema.prisma`](prisma/schema.prisma) ve [`prisma/seed.ts`](prisma/seed.ts) içinde yer alır (yerel Prisma kullanımı için `npm run db:setup`).
+
+### 4. Derleme (Production Build) ve Prod Çalıştırma
 
 ```bash
 # TypeScript tip kontrolü
@@ -164,25 +187,42 @@ npm run build
 npm run start
 ```
 
-### 3. Veritabanı Kurulumu (Supabase PostgreSQL 17)
+### 5. Yayınlama (Deploy — Vercel)
 
-1. [Supabase](https://supabase.com/) üzerinde yeni bir proje oluşturun.
-2. SQL Editor içinde [`supabase/schema.sql`](supabase/schema.sql) dosyasını çalıştırarak 7 tabloyu, indeksleri ve Row-Level Security (RLS) politikalarını tek seferde oluşturun.
-3. `Authentication → URL Configuration` altında **Site URL** olarak canlı alan adınızı (örn. `https://atlas-ckwz.vercel.app`) ve **Redirect URLs** olarak `https://atlas-ckwz.vercel.app/**` tanımlayın.
+1. GitHub deposunu [Vercel](https://vercel.com/) panelinden içe aktarın (**Framework Preset:** Next.js, **Build Command:** `npm run build`).
+2. `Settings → Environment Variables` ekranında `GROQ_API_KEY` (veya `groq`) ve isteğe bağlı Supabase değişkenlerini tanımlayın.
+3. `main` dalına yapılan her `git push` Vercel tarafından otomatik derlenip **`https://atlas-ckwz.vercel.app/`** adresinde canlıya alınır.
 
-### 4. Yayınlama (Vercel Deploy)
+---
 
-1. GitHub deposunu [Vercel](https://vercel.com/) panelinden içe aktarın (Framework Preset: **Next.js**, Build Command: `npm run build`).
-2. `Settings → Environment Variables` ekranında aşağıdaki ortam değişkenlerini tanımlayın.
-3. `main` dalına yapılan her `git push` otomatik olarak derlenip canlıya alınır.
+## Test ve Doğrulama
 
-### Ortam Değişkenleri (`.env` / Vercel Environment Variables)
+Projede derleme, tip güvenliği, kod kalitesi ve canlı uç nokta doğrulamaları şu komutlarla çalıştırılır:
 
-| Değişken | Zorunlu | Açıklama |
-| --- | --- | --- |
-| `GROQ_API_KEY` *(veya `groq`)* | Önerilen | Atlas AI sohbeti, Grafik AI Yorumu, Portföy Röntgeni ve AI Haber Özeti için Groq API anahtarı |
-| `NEXT_PUBLIC_SUPABASE_URL` | Opsiyonel | Supabase proje URL'si (varsayılan bağlı proje tanımlıdır) |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Opsiyonel | Supabase public publishable anahtarı (RLS ile korunur) |
+```bash
+# 1. TypeScript statik tip doğrulaması (0 hata beklenir)
+npx tsc --noEmit
+
+# 2. ESLint kod kalitesi kontrolü
+npm run lint
+
+# 3. Tam üretim derlemesi (tüm 29 sayfa ve API rotası derlenir)
+npm run build
+
+# 4. Sunucu çalışırken temel API sağlık doğrulaması
+curl -s http://localhost:3000/api/system/status
+curl -s http://localhost:3000/api/markets | head -c 300
+curl -s http://localhost:3000/api/macro | head -c 300
+```
+
+---
+
+## Bilinen Sorunlar ve Kısıtlar
+
+- **Binance Bölge Kısıtı (HTTP 451):** Vercel ABD (`iad1`) sunucu IP'lerinden `api.binance.com` istekleri bölge kısıtına takılabilmektedir. Bu kısıt, kripto fiyat/mum/emir defteri verilerinin doğrudan istemci tarayıcısından CORS ile güncellenmesi (`src/lib/binance-client.ts`) ve sunucuda CoinGecko + Yahoo Finance yedeklemesi (`src/lib/market-data.ts`) ile aşılmıştır.
+- **Ücretsiz Borsa Veri Gecikmesi ve Hız Sınırları:** Yahoo Finance üzerinden çekilen BIST ve küresel hisse verileri ücretsiz katmanda gecikmeli olabilir veya geçici hız sınırına (rate limit) takılabilir; bu durumlarda sistem kesintisiz çalışma için hibrit yedek fiyat/mum motoruna geçer ve kullanıcıya üst çubukta veri modunu (`CANLI` / `HİBRİT`) açıkça gösterir.
+- **Supabase Ücretsiz E-posta Limiti:** Supabase ücretsiz katmanının dahili SMTP servisi saatlik doğrulama e-postası gönderim limitine sahiptir ve özel SMTP olmadan e-posta şablonu düzenlenemez. Bu nedenle `/kayit` ekranı varsayılan doğrulama bağlantısıyla tam uyumlu tasarlanmış, ayrıca anında inceleme için hazır **`Demo Aç`** (`demo@atlas.app` / `demo1234`) hesabı eklenmiştir.
+- **Yapay Zekâ ve Finansal Uyarı:** Atlas AI yanıtları ücretsiz Groq API kotasına bağlıdır; tüm fiyat, grafik ve AI analizleri eğitim ve bilgilendirme amaçlıdır, yatırım tavsiyesi değildir.
 
 ---
 
@@ -197,15 +237,15 @@ npm run start
 
 ---
 
-## Geliştirme Ekibi
+## Ekip ve İş Bölümü
 
 **Grup Adı:** Mehmet Muhammed Ekrem
 
-| İsim Soyisim | Görev |
-| --- | --- |
-| **Ekrem Tezcan Sarıdağ** | Ön Yüz Yazılım Geliştirme |
-| **Mehmet Harman** | Ön Yüz Yazılım Geliştirme |
-| **Muhammed Hüseyin Yılmaz** | Ön Yüz Yazılım Geliştirme |
+| Ad Soyad | Bölüm | Üstlenilen Görevler |
+| --- | --- | --- |
+| **Ekrem Tezcan Sarıdağ** | Ön Yüz Yazılım Geliştirme | Proje mimarisi, hibrit canlı veri akışı, Supabase PostgreSQL/Auth entegrasyonu, Groq Atlas AI bağlantısı, Vercel yayını ve Grafik Stüdyosu geliştirme |
+| **Mehmet Harman** | Ön Yüz Yazılım Geliştirme | Arayüz tasarımı, koyu/açık tema token sistemi, Piyasa Özeti dashboard, Treemap Isı Haritası, Korelasyon Matrisi ve duyarlı (responsive) düzenler |
+| **Muhammed Hüseyin Yılmaz** | Ön Yüz Yazılım Geliştirme | Bileşen mimarisi, Portföy & Sanal Borsa (Paper Trading) arayüzü, Birikim Simülatörü, Fiyat Alarmları, Makro Haber akışı, test ve dokümantasyon |
 
 ---
 

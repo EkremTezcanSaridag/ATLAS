@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft, Code2, ExternalLink, Layers } from "lucide-react";
+import { ArrowLeft, ExternalLink, GraduationCap, Layers } from "lucide-react";
 import { AtlasCoinMark } from "@/components/AtlasLogo";
 import { ASSET_CATALOG } from "@/lib/assets";
 import { BRAND } from "@/lib/brand";
@@ -8,24 +8,24 @@ import { BRAND } from "@/lib/brand";
 interface TeamMember {
   name: string;
   initials: string;
-  role: string;
+  department: string;
 }
 
 const TEAM_MEMBERS: TeamMember[] = [
   {
     name: "Ekrem Tezcan Sarıdağ",
     initials: "ES",
-    role: "Ön Yüz Yazılım Geliştirme",
+    department: "Ön Yüz Yazılım Geliştirme",
   },
   {
     name: "Mehmet Harman",
     initials: "MH",
-    role: "Ön Yüz Yazılım Geliştirme",
+    department: "Ön Yüz Yazılım Geliştirme",
   },
   {
     name: "Muhammed Hüseyin Yılmaz",
     initials: "MY",
-    role: "Ön Yüz Yazılım Geliştirme",
+    department: "Ön Yüz Yazılım Geliştirme",
   },
 ];
 
@@ -37,14 +37,14 @@ export default function TeamPage() {
         <div className="flex items-center gap-3">
           <AtlasCoinMark size={36} />
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-lg font-bold text-ink">Geliştirme Ekibi</h1>
               <span className="rounded border border-line bg-subtle px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-muted">
-                {BRAND.name} v{BRAND.version}
+                Grup: Mehmet Muhammed Ekrem
               </span>
             </div>
             <p className="text-xs text-ink-muted">
-              Atlas finansal piyasa, grafik ve portföy platformunu geliştiren yazılım ekibi.
+              Atlas finansal piyasa, grafik ve portföy platformunu geliştiren proje ekibi.
             </p>
           </div>
         </div>
@@ -70,7 +70,7 @@ export default function TeamPage() {
                   {member.initials}
                 </div>
                 <span className="font-mono text-[10px] font-semibold tracking-wider text-ink-faint">
-                  0{idx + 1} / EKİP
+                  0{idx + 1} / ÜYE
                 </span>
               </div>
 
@@ -78,9 +78,12 @@ export default function TeamPage() {
                 {member.name}
               </h2>
 
-              <div className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-accent/25 bg-accent-soft/70 px-2.5 py-1 text-xs font-semibold text-accent">
-                <Code2 className="h-3.5 w-3.5 shrink-0" />
-                <span>{member.role}</span>
+              <p className="mt-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-faint">
+                Bölüm
+              </p>
+              <div className="mt-1 inline-flex items-center gap-1.5 rounded-md border border-accent/25 bg-accent-soft/70 px-2.5 py-1 text-xs font-semibold text-accent">
+                <GraduationCap className="h-3.5 w-3.5 shrink-0" />
+                <span>{member.department}</span>
               </div>
             </div>
           </article>
