@@ -199,6 +199,8 @@ npm run start
 
 ## Geliştirme Ekibi
 
+**Grup Adı:** Mehmet Muhammed Ekrem
+
 | İsim Soyisim | Görev |
 | --- | --- |
 | **Ekrem Tezcan Sarıdağ** | Ön Yüz Yazılım Geliştirme |
